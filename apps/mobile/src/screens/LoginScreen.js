@@ -1,46 +1,28 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
-  Pressable,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Keyboard,
   Platform,
   ScrollView,
   SafeAreaView,
   StatusBar,
-  Animated,
-  Easing,
+  ImageBackground,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { api } from '../services/api';
 import { storage } from '../services/storage';
 import { THEME } from '../theme';
+import Toast from '../components/Toast';
+import BottomSheet from '../components/BottomSheet';
 
-const PIN_LENGTH = 4;
-
-const KEYPAD_ROWS = [
-  [
-    { key: '1', sub: '' },
-    { key: '2', sub: 'ABC' },
-    { key: '3', sub: 'DEF' },
-  ],
-  [
-    { key: '4', sub: 'GHI' },
-    { key: '5', sub: 'JKL' },
-    { key: '6', sub: 'MNO' },
-  ],
-  [
-    { key: '7', sub: 'PQRS' },
-    { key: '8', sub: 'TUV' },
-    { key: '9', sub: 'WXYZ' },
-  ],
-];
+const HERO_IMAGE_URL =
+  'https://images.unsplash.com/photo-1579952363873-27f3bade9f55?auto=format&fit=crop&w=1200&q=80';
 
 export default function LoginScreen({
   onLoginSuccess,
@@ -48,54 +30,37 @@ export default function LoginScreen({
   onBackToSplash,
 }) {
   const [isRegistering, setIsRegistering] = useState(initialIsRegistering);
-  const [authChannel, setAuthChannel] = useState('PIN'); // 'PIN' | 'EMAIL'
+  const [authChannel, setAuthChannel] = useState('EMAIL'); // 'EMAIL' | 'PIN'
 
-  // Credenciales PIN
+  // Campos de formulario
   const [name, setName] = useState('');
-  const [pin, setPin] = useState('');
-  const [showPin, setShowPin] = useState(false);
-  const [nameFocused, setNameFocused] = useState(false);
-
-  // Verificación de apodo en tiempo real (/api/auth/check-name/:name)
-  const [nameCheck, setNameCheck] = useState({ status: 'idle', exists: false });
-
-  // Credenciales Email
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showPin, setShowPin] = useState(false);
 
+  // Verificación de apodo en tiempo real (/api/auth/check-name/:name) para modo PIN
+  const [nameCheck, setNameCheck] = useState({ status: 'idle', exists: false });
+
+  // Estados de foco y errores
+  const [focusedField, setFocusedField] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
 
-  const pulseAnim = useRef(new Animated.Value(0.45)).current;
-  const nameInputRef = useRef(null);
+  // Toast & BottomSheet
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
+  const [helpSheetVisible, setHelpSheetVisible] = useState(false);
+
+  const emailRef = useRef(null);
+  const passwordRef = useRef(null);
+  const pinRef = useRef(null);
 
   useEffect(() => {
     setIsRegistering(initialIsRegistering);
   }, [initialIsRegistering]);
 
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0.35,
-          duration: 900,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulseAnim]);
-
-  // Verificación asíncrona de apodo contra el servidor real
   useEffect(() => {
     if (authChannel !== 'PIN') return undefined;
     const clean = name.trim();
@@ -136,212 +101,394 @@ export default function LoginScreen({
     } catch {}
   };
 
-  const handleDigitPress = (digit) => {
-    if (loading) return;
-    Keyboard.dismiss();
-    setErrorMessage('');
-    if (pin.length < PIN_LENGTH) {
-      triggerHaptic('light');
-      setPin((prev) => prev + digit);
+  const showToast = (message, type = 'info') => {
+    setToast({ visible: true, message, type });
+  };
+
+  const clearErrors = (fieldKey = null) => {
+    setServerError('');
+    if (fieldKey) {
+      setFieldErrors((prev) => {
+        if (!prev[fieldKey]) return prev;
+        const next = { ...prev };
+        delete next[fieldKey];
+        return next;
+      });
+    } else {
+      setFieldErrors({});
     }
   };
 
-  const handleBackspace = () => {
-    if (loading) return;
-    Keyboard.dismiss();
-    setErrorMessage('');
-    if (pin.length > 0) {
-      triggerHaptic('selection');
-      setPin((prev) => prev.slice(0, -1));
-    }
-  };
-
-  const handleClearPin = () => {
-    if (loading) return;
-    Keyboard.dismiss();
-    setErrorMessage('');
-    if (pin.length > 0) {
-      triggerHaptic('medium');
-      setPin('');
-    }
-  };
-
-  const handleHelpPress = () => {
+  const handleSocialPress = (provider) => {
     triggerHaptic('selection');
-    Alert.alert(
-      'Acceso Oficial MatchSport',
-      '• Ingresa con tu apodo de jugador y tu PIN secreto de 4 dígitos.\n\n• Si eres nuevo, toca "Registrarme" para crear tu cuenta y pasar a la calibración física y test táctico.\n\n• Si olvidaste tu PIN, solicita un reseteo verificado al SuperAdmin de tu liga.'
-    );
+    showToast(`Próximamente: inicio de sesión con ${provider}`, 'info');
   };
 
-  const toggleRegisterMode = () => {
+  const handleToggleRegister = () => {
     triggerHaptic('selection');
-    setErrorMessage('');
+    clearErrors();
     setPin('');
+    setPassword('');
     setIsRegistering((prev) => !prev);
   };
 
-  const toggleAuthChannel = () => {
+  const handleChannelChange = (channel) => {
+    if (channel === authChannel) return;
     triggerHaptic('selection');
-    setErrorMessage('');
+    clearErrors();
     Keyboard.dismiss();
-    setAuthChannel((prev) => (prev === 'PIN' ? 'EMAIL' : 'PIN'));
+    setAuthChannel(channel);
+  };
+
+  const handleBack = () => {
+    triggerHaptic('light');
+    if (isRegistering) {
+      clearErrors();
+      setIsRegistering(false);
+    } else if (onBackToSplash) {
+      onBackToSplash();
+    }
+  };
+
+  const validate = () => {
+    const errors = {};
+
+    if (authChannel === 'EMAIL') {
+      if (isRegistering && name.trim().length < 2) {
+        errors.name = 'Ingresa tu nombre o apodo (mínimo 2 caracteres).';
+      }
+      const cleanEmail = email.trim();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        errors.email = 'Ingresa un correo electrónico válido.';
+      }
+      if (!password || password.length < (isRegistering ? 6 : 4)) {
+        errors.password = isRegistering
+          ? 'La contraseña debe tener al menos 6 caracteres.'
+          : 'Ingresa tu contraseña (mínimo 4 caracteres).';
+      }
+    } else {
+      if (name.trim().length < 2) {
+        errors.name = 'Ingresa tu apodo de jugador (mínimo 2 caracteres).';
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        errors.pin = 'Ingresa exactamente 4 dígitos numéricos.';
+      }
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = async () => {
     Keyboard.dismiss();
-    setErrorMessage('');
+    setServerError('');
 
-    if (authChannel === 'PIN') {
-      const cleanName = name.trim();
-      if (cleanName.length < 2) {
-        triggerHaptic('error');
-        setErrorMessage('Ingresa tu apodo o nombre en cancha (mínimo 2 caracteres).');
-        return;
-      }
-      if (!/^\d{4}$/.test(pin)) {
-        triggerHaptic('error');
-        setErrorMessage('Completa los 4 dígitos numéricos de tu PIN en el teclado táctico.');
-        return;
-      }
+    if (!validate()) {
+      triggerHaptic('error');
+      return;
+    }
 
-      setLoading(true);
-      try {
-        const result = isRegistering
+    setLoading(true);
+    try {
+      let result;
+      if (authChannel === 'EMAIL') {
+        const cleanEmail = email.trim().toLowerCase();
+        result = isRegistering
+          ? await api.emailRegister({
+              email: cleanEmail,
+              password,
+              name: name.trim(),
+              primarySport: 'futbol',
+            })
+          : await api.emailLogin(cleanEmail, password);
+      } else {
+        const cleanName = name.trim();
+        result = isRegistering
           ? await api.pinRegister({
               name: cleanName,
               pin,
               primarySport: 'futbol',
             })
           : await api.pinLogin(cleanName, pin);
-
-        triggerHaptic('success');
-        await storage.saveUserSession(result.user, result.token);
-        onLoginSuccess(result.user);
-      } catch (err) {
-        triggerHaptic('error');
-        setErrorMessage(err.message || 'No pudimos autenticar tu cuenta. Verifica tus datos.');
-      } finally {
-        setLoading(false);
       }
-      return;
-    }
-
-    // Autenticación secundaria vía Email real (/api/auth/login y /api/auth/register)
-    const cleanEmail = email.trim();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      triggerHaptic('error');
-      setErrorMessage('Ingresa un correo electrónico válido.');
-      return;
-    }
-    if (!password || password.length < 4) {
-      triggerHaptic('error');
-      setErrorMessage('La contraseña debe tener al menos 4 caracteres.');
-      return;
-    }
-    if (isRegistering && name.trim().length < 2) {
-      triggerHaptic('error');
-      setErrorMessage('Ingresa tu apodo de jugador (mínimo 2 caracteres).');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const result = isRegistering
-        ? await api.emailRegister({
-            email: cleanEmail,
-            password,
-            name: name.trim(),
-            primarySport: 'futbol',
-          })
-        : await api.emailLogin(cleanEmail, password);
 
       triggerHaptic('success');
       await storage.saveUserSession(result.user, result.token);
       onLoginSuccess(result.user);
     } catch (err) {
       triggerHaptic('error');
-      setErrorMessage(err.message || 'Error al autenticar con correo electrónico.');
+      setServerError(err?.message || 'No pudimos autenticar tu cuenta. Verifica tus datos.');
     } finally {
       setLoading(false);
     }
   };
 
-  const renderNameStatusBadge = () => {
-    if (nameCheck.status === 'checking') {
-      return <Text style={styles.fieldStatusChecking}>Verificando...</Text>;
-    }
-    if (nameCheck.status !== 'done') {
-      return (
-        <Text style={styles.fieldStatusActive}>
-          ✓ Ficha Oficial
-        </Text>
-      );
-    }
-    if (!isRegistering) {
-      if (nameCheck.exists) {
-        return <Text style={styles.fieldStatusActive}>✓ Jugador activo</Text>;
-      }
-      return (
-        <TouchableOpacity onPress={toggleRegisterMode} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-          <Text style={styles.fieldStatusWarn}>Nuevo · Registrarme ➔</Text>
-        </TouchableOpacity>
-      );
-    }
-    if (!nameCheck.exists) {
-      return <Text style={styles.fieldStatusActive}>✓ Apodo disponible</Text>;
-    }
-    return (
-      <TouchableOpacity onPress={toggleRegisterMode} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-        <Text style={styles.fieldStatusWarn}>Ya existe · Ingresar ➔</Text>
+  const renderSocialButtons = () => (
+    <View style={styles.socialStack}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Continuar con Google"
+        style={styles.googleBtn}
+        onPress={() => handleSocialPress('Google')}
+        activeOpacity={0.85}
+        disabled={loading}
+      >
+        <View style={styles.googleBadge}>
+          <Text style={styles.googleBadgeText}>G</Text>
+        </View>
+        <Text style={styles.googleBtnText}>Continuar con Google</Text>
       </TouchableOpacity>
+
+      <TouchableOpacity
+        accessibilityRole="button"
+        accessibilityLabel="Continuar con Apple"
+        style={styles.appleBtn}
+        onPress={() => handleSocialPress('Apple')}
+        activeOpacity={0.85}
+        disabled={loading}
+      >
+        <Text style={styles.appleIcon}></Text>
+        <Text style={styles.appleBtnText}>Continuar con Apple</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderChannelSwitcher = () => (
+    <View style={styles.channelRow}>
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={() => handleChannelChange('EMAIL')}
+        style={[styles.channelPill, authChannel === 'EMAIL' && styles.channelPillActive]}
+        activeOpacity={0.8}
+      >
+        <Text
+          style={[
+            styles.channelPillText,
+            authChannel === 'EMAIL' && styles.channelPillTextActive,
+          ]}
+        >
+          Correo electrónico
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={() => handleChannelChange('PIN')}
+        style={[styles.channelPill, authChannel === 'PIN' && styles.channelPillActive]}
+        activeOpacity={0.8}
+      >
+        <Text
+          style={[
+            styles.channelPillText,
+            authChannel === 'PIN' && styles.channelPillTextActive,
+          ]}
+        >
+          Apodo y PIN
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderNameAvailability = () => {
+    if (authChannel !== 'PIN') return null;
+    if (nameCheck.status === 'checking') {
+      return <Text style={styles.availabilityMuted}>Verificando...</Text>;
+    }
+    if (nameCheck.status !== 'done') return null;
+    if (isRegistering) {
+      return nameCheck.exists ? (
+        <Text style={styles.availabilityWarn}>Ya existe</Text>
+      ) : (
+        <Text style={styles.availabilityOk}>✓ Disponible</Text>
+      );
+    }
+    return nameCheck.exists ? (
+      <Text style={styles.availabilityOk}>✓ Jugador activo</Text>
+    ) : (
+      <Text style={styles.availabilityWarn}>No encontrado</Text>
     );
   };
 
-  return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={THEME.colors.surfaceLowest} />
-
-      {/* Halos de Iluminación Nocturna de Estadio (Obsidian Pitch) */}
-      <View pointerEvents="none" style={styles.topFloodlightGlow} />
-      <View pointerEvents="none" style={styles.sideAmbientGlow} />
-
-      {/* 1. HEADER FIJO SUPERIOR */}
-      <View style={styles.header}>
-        {onBackToSplash ? (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Volver atrás"
-            style={styles.iconCircleBtn}
-            onPress={() => {
-              triggerHaptic('light');
-              onBackToSplash();
-            }}
-            activeOpacity={0.8}
+  const renderFormFields = () => (
+    <View style={styles.formStack}>
+      {(isRegistering || authChannel === 'PIN') && (
+        <View style={styles.fieldGroup}>
+          <View style={styles.labelRow}>
+            <Text style={styles.fieldLabel}>
+              {authChannel === 'PIN' ? 'Apodo de jugador' : 'Nombre completo'}
+            </Text>
+            {renderNameAvailability()}
+          </View>
+          <View
+            style={[
+              styles.inputWrapper,
+              focusedField === 'name' && styles.inputWrapperFocused,
+              fieldErrors.name && styles.inputWrapperError,
+            ]}
           >
-            <Text style={styles.iconCircleText}>←</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={styles.iconCirclePlaceholder} />
-        )}
-
-        <View style={styles.brandPill}>
-          <Text style={styles.brandBallIcon}>⚽</Text>
-          <Text style={styles.brandPillText}>MATCHSPORT</Text>
+            <TextInput
+              style={styles.input}
+              placeholder={authChannel === 'PIN' ? 'Ej. Mateo Ramos' : 'Camilo Restrepo'}
+              placeholderTextColor={THEME.colors.textMuted}
+              value={name}
+              onChangeText={(val) => {
+                setName(val);
+                clearErrors('name');
+              }}
+              onFocus={() => setFocusedField('name')}
+              onBlur={() => setFocusedField(null)}
+              autoCapitalize="words"
+              autoCorrect={false}
+              returnKeyType="next"
+              onSubmitEditing={() => {
+                if (authChannel === 'EMAIL') emailRef.current?.focus();
+                else pinRef.current?.focus();
+              }}
+              editable={!loading}
+            />
+          </View>
+          {fieldErrors.name ? <Text style={styles.errorInline}>{fieldErrors.name}</Text> : null}
         </View>
+      )}
 
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel="Ayuda de acceso"
-          style={styles.helpBtn}
-          onPress={handleHelpPress}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.helpBtnText}>?</Text>
-        </TouchableOpacity>
-      </View>
+      {authChannel === 'EMAIL' ? (
+        <>
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>Email</Text>
+            <View
+              style={[
+                styles.inputWrapper,
+                focusedField === 'email' && styles.inputWrapperFocused,
+                fieldErrors.email && styles.inputWrapperError,
+              ]}
+            >
+              <TextInput
+                ref={emailRef}
+                style={styles.input}
+                placeholder="tucorreo@ejemplo.com"
+                placeholderTextColor={THEME.colors.textMuted}
+                value={email}
+                onChangeText={(val) => {
+                  setEmail(val);
+                  clearErrors('email');
+                }}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField(null)}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+                editable={!loading}
+              />
+            </View>
+            {fieldErrors.email ? (
+              <Text style={styles.errorInline}>{fieldErrors.email}</Text>
+            ) : null}
+          </View>
 
-      {/* 2. CUERPO SCROLLEABLE */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>Contraseña</Text>
+            <View
+              style={[
+                styles.inputWrapper,
+                focusedField === 'password' && styles.inputWrapperFocused,
+                fieldErrors.password && styles.inputWrapperError,
+              ]}
+            >
+              <TextInput
+                ref={passwordRef}
+                style={styles.input}
+                placeholder={isRegistering ? 'Mínimo 6 caracteres' : '••••••••'}
+                placeholderTextColor={THEME.colors.textMuted}
+                value={password}
+                onChangeText={(val) => {
+                  setPassword(val);
+                  clearErrors('password');
+                }}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                onSubmitEditing={handleSubmit}
+                editable={!loading}
+              />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setShowPassword((prev) => !prev);
+                }}
+                style={styles.eyeBtn}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Text style={styles.eyeIcon}>{showPassword ? '🙈' : '👁'}</Text>
+              </TouchableOpacity>
+            </View>
+            {fieldErrors.password ? (
+              <Text style={styles.errorInline}>{fieldErrors.password}</Text>
+            ) : null}
+          </View>
+        </>
+      ) : (
+        <View style={styles.fieldGroup}>
+          <Text style={styles.fieldLabel}>PIN de 4 dígitos</Text>
+          <View
+            style={[
+              styles.inputWrapper,
+              focusedField === 'pin' && styles.inputWrapperFocused,
+              fieldErrors.pin && styles.inputWrapperError,
+            ]}
+          >
+            <TextInput
+              ref={pinRef}
+              style={styles.input}
+              placeholder="••••"
+              placeholderTextColor={THEME.colors.textMuted}
+              value={pin}
+              onChangeText={(val) => {
+                const digits = val.replace(/\D/g, '').slice(0, 4);
+                setPin(digits);
+                clearErrors('pin');
+              }}
+              onFocus={() => setFocusedField('pin')}
+              onBlur={() => setFocusedField(null)}
+              keyboardType="number-pad"
+              secureTextEntry={!showPin}
+              maxLength={4}
+              returnKeyType="done"
+              onSubmitEditing={handleSubmit}
+              editable={!loading}
+            />
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={showPin ? 'Ocultar PIN' : 'Mostrar PIN'}
+              onPress={() => {
+                triggerHaptic('selection');
+                setShowPin((prev) => !prev);
+              }}
+              style={styles.eyeBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.eyeIcon}>{showPin ? '🙈' : '👁'}</Text>
+            </TouchableOpacity>
+          </View>
+          {fieldErrors.pin ? <Text style={styles.errorInline}>{fieldErrors.pin}</Text> : null}
+        </View>
+      )}
+    </View>
+  );
+
+  return (
+    <View style={styles.root}>
+      <StatusBar
+        barStyle={isRegistering ? 'dark-content' : 'light-content'}
+        backgroundColor={isRegistering ? THEME.colors.bgCanvas : '#0A2E1A'}
+      />
+
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.flexOne}
@@ -350,524 +497,493 @@ export default function LoginScreen({
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          bounces={false}
         >
-          {/* Título Atlético */}
-          <View style={styles.heroBlock}>
-            <View style={styles.tunnelBadge}>
-              <Animated.View style={[styles.tunnelDot, { opacity: pulseAnim }]} />
-              <Text style={styles.tunnelBadgeText}>
-                {isRegistering ? 'NUEVA FICHA OFICIAL' : 'TÚNEL DE ACCESO'}
-              </Text>
-            </View>
+          {!isRegistering ? (
+            /* MODO LOGIN: Hero superior con imagen de cancha/balón + tarjeta inferior redondeada */
+            <>
+              <View style={styles.heroBanner}>
+                <ImageBackground
+                  source={{ uri: HERO_IMAGE_URL }}
+                  style={styles.heroImage}
+                  resizeMode="cover"
+                >
+                  <View style={styles.heroOverlay} />
+                  <SafeAreaView style={styles.heroSafe}>
+                    <View style={styles.heroTopRow}>
+                      {onBackToSplash ? (
+                        <TouchableOpacity
+                          accessibilityRole="button"
+                          accessibilityLabel="Volver al inicio"
+                          onPress={handleBack}
+                          style={styles.heroBackBtn}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={styles.heroBackIcon}>‹</Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <View />
+                      )}
+                    </View>
 
-            <Text style={styles.heroTitle}>
-              {isRegistering ? 'Crea tu Ficha en Cancha' : 'Bienvenido a la Cancha'}
-            </Text>
-            <Text style={styles.heroSubtitle}>
-              {authChannel === 'PIN'
-                ? isRegistering
-                  ? 'Registra tu apodo y un PIN de 4 dígitos para calibrar tu perfil y carta inicial.'
-                  : 'Ingresa tu apodo y PIN de 4 dígitos para verificar tu ficha oficial de jugador.'
-                : isRegistering
-                  ? 'Crea tu cuenta con correo electrónico para continuar a tu calibración deportiva.'
-                  : 'Ingresa con tu correo electrónico y contraseña registrada.'}
-            </Text>
-          </View>
-
-          {authChannel === 'PIN' ? (
-            <View style={styles.formStack}>
-              {/* Campo de Apodo Oficial */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.labelRow}>
-                  <Text style={styles.fieldLabel}>APODO DE JUGADOR</Text>
-                  {renderNameStatusBadge()}
-                </View>
-
-                <View style={[styles.playerInputCard, nameFocused && styles.playerInputCardFocused]}>
-                  <View style={styles.countryBadge}>
-                    <Text style={styles.countryFlag}>🇵🇪</Text>
-                    <Text style={styles.countryCode}>PER</Text>
-                  </View>
-
-                  <View style={styles.verticalDivider} />
-
-                  <TextInput
-                    ref={nameInputRef}
-                    style={styles.playerTextInput}
-                    placeholder="Ej. Mateo Ramos"
-                    placeholderTextColor={THEME.colors.outline}
-                    value={name}
-                    onChangeText={(val) => {
-                      setErrorMessage('');
-                      setName(val);
-                    }}
-                    onFocus={() => setNameFocused(true)}
-                    onBlur={() => setNameFocused(false)}
-                    autoCapitalize="words"
-                    autoCorrect={false}
-                    returnKeyType="done"
-                    onSubmitEditing={() => Keyboard.dismiss()}
-                  />
-
-                  {name.length > 0 && (
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel="Limpiar apodo"
-                      style={styles.clearFieldBtn}
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setName('');
-                        setErrorMessage('');
-                      }}
-                    >
-                      <Text style={styles.clearFieldIcon}>✕</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
+                    <View style={styles.heroBrandRow}>
+                      <View style={styles.logoBadge}>
+                        <Text style={styles.logoIcon}>⚽</Text>
+                      </View>
+                      <Text style={styles.heroBrandText}>MatchSport</Text>
+                    </View>
+                  </SafeAreaView>
+                </ImageBackground>
               </View>
 
-              {/* Casillas Cinéticas de PIN (4 dígitos reales del backend) */}
-              <View style={styles.fieldGroup}>
-                <View style={styles.labelRow}>
-                  <Text style={styles.fieldLabel}>
-                    {isRegistering
-                      ? 'CREA TU PIN SECRETO (4 DÍGITOS)'
-                      : 'CÓDIGO DE ACCESO / PIN (4 DÍGITOS)'}
+              <View style={styles.loginSheetCard}>
+                <Text style={styles.loginTitle}>Bienvenido</Text>
+                <Text style={styles.loginSubtitle}>
+                  Encuentra partido, arma tu sala y juega hoy.
+                </Text>
+
+                {renderSocialButtons()}
+
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>
+                    {authChannel === 'EMAIL' ? 'o con tu correo' : 'o con tu apodo'}
                   </Text>
+                  <View style={styles.dividerLine} />
+                </View>
+
+                {renderChannelSwitcher()}
+                {renderFormFields()}
+
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setHelpSheetVisible(true);
+                  }}
+                  style={styles.forgotRow}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
+                </TouchableOpacity>
+
+                {serverError ? (
+                  <View style={styles.errorBanner}>
+                    <Text style={styles.errorBannerText}>{serverError}</Text>
+                  </View>
+                ) : null}
+
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Ingresar"
+                  onPress={handleSubmit}
+                  disabled={loading}
+                  style={[styles.primaryBtn, loading && styles.primaryBtnDisabled]}
+                  activeOpacity={0.88}
+                >
+                  {loading ? (
+                    <View style={styles.loadingRow}>
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                      <Text style={styles.primaryBtnText}>Ingresando...</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.primaryBtnText}>Ingresar</Text>
+                  )}
+                </TouchableOpacity>
+
+                <View style={styles.switchModeRow}>
+                  <Text style={styles.switchModeMuted}>¿No tienes una cuenta? </Text>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    onPress={() => {
-                      triggerHaptic('selection');
-                      setShowPin((prev) => !prev);
-                    }}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    onPress={handleToggleRegister}
+                    hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
                   >
-                    <Text style={styles.togglePinVisibilityText}>
-                      {showPin ? 'Ocultar PIN' : 'Mostrar PIN'}
-                    </Text>
+                    <Text style={styles.switchModeLink}>Crea tu cuenta</Text>
                   </TouchableOpacity>
                 </View>
-
-                <Pressable
-                  style={styles.pinSlotsRow}
-                  onPress={() => Keyboard.dismiss()}
-                >
-                  {Array.from({ length: PIN_LENGTH }).map((_, index) => {
-                    const isFilled = index < pin.length;
-                    const isActive = index === pin.length;
-
-                    return (
-                      <View
-                        key={`pin-slot-${index}`}
-                        style={[
-                          styles.pinSlot,
-                          isActive && styles.pinSlotActive,
-                          isFilled && styles.pinSlotFilled,
-                        ]}
-                      >
-                        {isFilled ? (
-                          <>
-                            <Text style={styles.pinDigitText}>
-                              {showPin ? pin[index] : '•'}
-                            </Text>
-                            <View style={styles.pinSlotUnderline} />
-                          </>
-                        ) : isActive ? (
-                          <Animated.View
-                            style={[styles.pinActiveDot, { opacity: pulseAnim }]}
-                          />
-                        ) : (
-                          <View style={styles.pinInactiveDot} />
-                        )}
-                      </View>
-                    );
-                  })}
-                </Pressable>
               </View>
-            </View>
+            </>
           ) : (
-            /* Modo Secundario Vía Email Conectado al Backend Real */
-            <View style={styles.formStack}>
-              {isRegistering && (
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>APODO DE JUGADOR</Text>
-                  <View style={styles.emailInputWrapper}>
-                    <TextInput
-                      style={styles.playerTextInput}
-                      placeholder="Ej. Mateo Ramos"
-                      placeholderTextColor={THEME.colors.outline}
-                      value={name}
-                      onChangeText={(v) => {
-                        setErrorMessage('');
-                        setName(v);
-                      }}
-                      autoCapitalize="words"
-                    />
+            /* MODO REGISTRO: Header "< Crea tu cuenta" sobre canvas claro */
+            <SafeAreaView style={styles.registerSafe}>
+              <View style={styles.registerContainer}>
+                <View style={styles.registerHeader}>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityLabel="Volver"
+                    onPress={handleBack}
+                    style={styles.registerBackBtn}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.registerBackIcon}>‹</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.registerTitle}>Crea tu cuenta</Text>
+                </View>
+
+                <Text style={styles.registerSubtitle}>
+                  Únete a partidos cerca de ti y calibra tu nivel competitivo. Empieza con Google o
+                  con tu correo.
+                </Text>
+
+                {renderSocialButtons()}
+
+                <View style={styles.dividerRow}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>
+                    {authChannel === 'EMAIL' ? 'o con tu correo' : 'o con tu apodo'}
+                  </Text>
+                  <View style={styles.dividerLine} />
+                </View>
+
+                {renderChannelSwitcher()}
+                {renderFormFields()}
+
+                <Text style={styles.registerHelperText}>
+                  Al entrar calibraremos tu perfil físico y nivel de juego.
+                </Text>
+
+                {serverError ? (
+                  <View style={styles.errorBanner}>
+                    <Text style={styles.errorBannerText}>{serverError}</Text>
                   </View>
-                </View>
-              )}
+                ) : null}
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>CORREO ELECTRÓNICO</Text>
-                <View style={styles.emailInputWrapper}>
-                  <TextInput
-                    style={styles.playerTextInput}
-                    placeholder="jugador@correo.com"
-                    placeholderTextColor={THEME.colors.outline}
-                    value={email}
-                    onChangeText={(v) => {
-                      setErrorMessage('');
-                      setEmail(v);
-                    }}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                </View>
-              </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Crear cuenta"
+                  onPress={handleSubmit}
+                  disabled={loading}
+                  style={[styles.primaryBtn, loading && styles.primaryBtnDisabled]}
+                  activeOpacity={0.88}
+                >
+                  {loading ? (
+                    <View style={styles.loadingRow}>
+                      <ActivityIndicator color="#FFFFFF" size="small" />
+                      <Text style={styles.primaryBtnText}>Creando cuenta...</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.primaryBtnText}>Crear cuenta</Text>
+                  )}
+                </TouchableOpacity>
 
-              <View style={styles.fieldGroup}>
-                <View style={styles.labelRow}>
-                  <Text style={styles.fieldLabel}>CONTRASEÑA</Text>
-                  <TouchableOpacity onPress={() => setShowPassword((p) => !p)}>
-                    <Text style={styles.togglePinVisibilityText}>
-                      {showPassword ? 'Ocultar' : 'Mostrar'}
-                    </Text>
+                <View style={styles.switchModeRow}>
+                  <Text style={styles.switchModeMuted}>Ya tengo una cuenta. </Text>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    onPress={handleToggleRegister}
+                    hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                  >
+                    <Text style={styles.switchModeLink}>Ingresa</Text>
                   </TouchableOpacity>
                 </View>
-                <View style={styles.emailInputWrapper}>
-                  <TextInput
-                    style={styles.playerTextInput}
-                    placeholder="Mínimo 4 caracteres"
-                    placeholderTextColor={THEME.colors.outline}
-                    value={password}
-                    onChangeText={(v) => {
-                      setErrorMessage('');
-                      setPassword(v);
-                    }}
-                    secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                  />
-                </View>
               </View>
-            </View>
+            </SafeAreaView>
           )}
-
-          {/* Banner de Error Accesible */}
-          {errorMessage ? (
-            <View style={styles.errorBanner}>
-              <Text style={styles.errorBannerText}>⚠️ {errorMessage}</Text>
-            </View>
-          ) : null}
-
-          {/* CTA Primario Neon Pitch Green */}
-          <TouchableOpacity
-            accessibilityRole="button"
-            style={[styles.primaryCtaBtn, loading && styles.primaryCtaBtnDisabled]}
-            onPress={handleSubmit}
-            disabled={loading}
-            activeOpacity={0.86}
-          >
-            {loading ? (
-              <ActivityIndicator color={THEME.colors.surfaceLowest} />
-            ) : (
-              <View style={styles.primaryCtaInner}>
-                <Text style={styles.primaryCtaText}>
-                  {isRegistering ? 'CREAR CUENTA Y CALIBRAR' : 'INGRESAR A JUGAR'}
-                </Text>
-                <Text style={styles.primaryCtaArrow}>➔</Text>
-              </View>
-            )}
-          </TouchableOpacity>
-
-          {/* Divisor Táctico + Accesos Secundarios */}
-          <View style={styles.tacticalDividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerLabel}>O CONTINÚA CON</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          <View style={styles.secondaryActionsRow}>
-            <TouchableOpacity
-              accessibilityRole="button"
-              style={styles.secondaryActionBtn}
-              onPress={toggleAuthChannel}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.secondaryActionIcon}>
-                {authChannel === 'PIN' ? '✉️' : '🔢'}
-              </Text>
-              <Text style={styles.secondaryActionText}>
-                {authChannel === 'PIN' ? 'Vía Email' : 'Vía PIN'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              accessibilityRole="button"
-              style={[styles.secondaryActionBtn, styles.secondaryActionBtnAccent]}
-              onPress={toggleRegisterMode}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.secondaryActionIcon}>
-                {isRegistering ? '🔑' : '👤+'}
-              </Text>
-              <Text style={styles.secondaryActionTextAccent}>
-                {isRegistering ? 'Iniciar Sesión' : 'Registrarme'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Teclado Numérico Táctico Integrado (3x4) */}
-          {authChannel === 'PIN' && (
-            <View style={styles.keypadContainer}>
-              {KEYPAD_ROWS.map((row, rowIdx) => (
-                <View key={`krow-${rowIdx}`} style={styles.keypadRow}>
-                  {row.map((item) => (
-                    <Pressable
-                      key={item.key}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Dígito ${item.key}`}
-                      style={({ pressed }) => [
-                        styles.keypadKey,
-                        pressed && styles.keypadKeyPressed,
-                      ]}
-                      onPress={() => handleDigitPress(item.key)}
-                    >
-                      {({ pressed }) => (
-                        <>
-                          <Text
-                            style={[
-                              styles.keypadDigit,
-                              pressed && styles.keypadDigitPressed,
-                            ]}
-                          >
-                            {item.key}
-                          </Text>
-                          {item.sub ? (
-                            <Text
-                              style={[
-                                styles.keypadSub,
-                                pressed && styles.keypadDigitPressed,
-                              ]}
-                            >
-                              {item.sub}
-                            </Text>
-                          ) : null}
-                        </>
-                      )}
-                    </Pressable>
-                  ))}
-                </View>
-              ))}
-
-              {/* Última fila: Limpiar · 0 · Borrar */}
-              <View style={styles.keypadRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Limpiar PIN"
-                  style={({ pressed }) => [
-                    styles.keypadUtilityKey,
-                    pressed && styles.keypadUtilityKeyPressed,
-                  ]}
-                  onPress={handleClearPin}
-                >
-                  <Text style={styles.keypadClearText}>LIMPIAR</Text>
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Dígito 0"
-                  style={({ pressed }) => [
-                    styles.keypadKey,
-                    pressed && styles.keypadKeyPressed,
-                  ]}
-                  onPress={() => handleDigitPress('0')}
-                >
-                  {({ pressed }) => (
-                    <>
-                      <Text
-                        style={[
-                          styles.keypadDigit,
-                          pressed && styles.keypadDigitPressed,
-                        ]}
-                      >
-                        0
-                      </Text>
-                      <Text
-                        style={[
-                          styles.keypadSub,
-                          pressed && styles.keypadDigitPressed,
-                        ]}
-                      >
-                        +
-                      </Text>
-                    </>
-                  )}
-                </Pressable>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Borrar último dígito"
-                  style={({ pressed }) => [
-                    styles.keypadUtilityKey,
-                    pressed && styles.keypadUtilityKeyPressed,
-                  ]}
-                  onPress={handleBackspace}
-                >
-                  <Text style={styles.keypadBackspaceText}>⌫</Text>
-                </Pressable>
-              </View>
-            </View>
-          )}
-
-          {/* Footer de Seguridad */}
-          <View style={styles.securityFooter}>
-            <Text style={styles.securityShield}>🛡️</Text>
-            <Text style={styles.securityFooterText}>
-              Sesión protegida con PIN encriptado & Verificación Arbitral
-            </Text>
-          </View>
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        position="top"
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
+
+      <BottomSheet
+        visible={helpSheetVisible}
+        onClose={() => setHelpSheetVisible(false)}
+        title="Recuperar acceso"
+        subtitle="Opciones de soporte para tu cuenta MatchSport"
+      >
+        <View style={styles.helpSheetBody}>
+          <Text style={styles.helpSheetText}>
+            • Si ingresabas con <Text style={styles.helpBold}>Apodo y PIN de 4 dígitos</Text>,
+            puedes solicitar un reseteo verificado al SuperAdmin de tu liga.
+          </Text>
+          <Text style={styles.helpSheetText}>
+            • Si olvidaste la contraseña de tu <Text style={styles.helpBold}>correo electrónico</Text>,
+            contacta al soporte de tu sede o cambia a tu acceso con Apodo y PIN si ya lo vinculaste.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => setHelpSheetVisible(false)}
+            style={styles.helpCloseBtn}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.helpCloseBtnText}>Entendido</Text>
+          </TouchableOpacity>
+        </View>
+      </BottomSheet>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  root: {
     flex: 1,
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgCanvas,
   },
   flexOne: {
     flex: 1,
   },
-  topFloodlightGlow: {
-    position: 'absolute',
-    top: -90,
-    alignSelf: 'center',
-    width: 300,
-    height: 240,
-    borderRadius: 150,
-    backgroundColor: 'rgba(0, 255, 135, 0.07)',
+  scrollContent: {
+    flexGrow: 1,
   },
-  sideAmbientGlow: {
-    position: 'absolute',
-    top: '42%',
-    left: -80,
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor: 'rgba(0, 255, 135, 0.04)',
+
+  // Hero superior (Modo Login)
+  heroBanner: {
+    height: 220,
+    backgroundColor: '#0A2E1A',
   },
-  header: {
+  heroImage: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+  },
+  heroOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(10, 46, 26, 0.56)',
+  },
+  heroSafe: {
+    flex: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: THEME.spacing.xl,
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 8 : 8,
+    paddingBottom: 42,
+  },
+  heroTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 8,
   },
-  iconCircleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: THEME.colors.surfaceLow,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+  heroBackBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0, 0, 0, 0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconCirclePlaceholder: {
-    width: 40,
-    height: 40,
+  heroBackIcon: {
+    color: '#FFFFFF',
+    fontSize: 28,
+    lineHeight: 30,
+    fontWeight: '400',
+    marginTop: -2,
   },
-  iconCircleText: {
-    color: THEME.colors.onSurface,
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  brandPill: {
+  heroBrandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceContainer,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
+    gap: THEME.spacing.sm + 2,
+  },
+  logoBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: THEME.colors.primary,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.14)',
-    gap: 6,
-  },
-  brandBallIcon: {
-    fontSize: 13,
-  },
-  brandPillText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.4,
-  },
-  helpBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(126, 217, 87, 0.5)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  helpBtnText: {
-    color: THEME.colors.outline,
-    fontSize: 15,
-    fontWeight: '800',
+  logoIcon: {
+    fontSize: 19,
   },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 24,
-  },
-  heroBlock: {
-    marginBottom: 14,
-  },
-  tunnelBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    marginBottom: 6,
-    gap: 6,
-  },
-  tunnelDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: THEME.colors.neonPitch,
-  },
-  tunnelBadgeText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.9,
-  },
-  heroTitle: {
-    color: '#F1FFEF',
-    fontSize: 24,
+  heroBrandText: {
+    color: '#FFFFFF',
+    fontSize: 21,
     fontWeight: '800',
     letterSpacing: -0.3,
-    marginBottom: 4,
   },
-  heroSubtitle: {
-    color: THEME.colors.onSurfaceVariant,
+
+  // Tarjeta inferior redondeada (Modo Login)
+  loginSheetCard: {
+    flex: 1,
+    backgroundColor: THEME.colors.bgCanvas,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    marginTop: -24,
+    paddingHorizontal: THEME.spacing.xl,
+    paddingTop: THEME.spacing.xl + 4,
+    paddingBottom: THEME.spacing.xxl,
+  },
+  loginTitle: {
+    color: THEME.colors.textPrimary,
+    fontSize: 28,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+    marginBottom: THEME.spacing.xs + 2,
+  },
+  loginSubtitle: {
+    color: THEME.colors.textSecondary,
+    fontSize: 15,
+    lineHeight: 21,
+    marginBottom: THEME.spacing.xl,
+  },
+
+  // Modo Registro
+  registerSafe: {
+    flex: 1,
+    backgroundColor: THEME.colors.bgCanvas,
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 20 : 0,
+  },
+  registerContainer: {
+    flex: 1,
+    paddingHorizontal: THEME.spacing.xl,
+    paddingTop: THEME.spacing.md,
+    paddingBottom: THEME.spacing.xxl,
+  },
+  registerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+    marginBottom: THEME.spacing.md,
+  },
+  registerBackBtn: {
+    width: 44,
+    height: 44,
+    marginLeft: -10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  registerBackIcon: {
+    color: THEME.colors.textPrimary,
+    fontSize: 32,
+    lineHeight: 34,
+    fontWeight: '400',
+  },
+  registerTitle: {
+    color: THEME.colors.textPrimary,
+    fontSize: 25,
+    fontWeight: '800',
+    letterSpacing: -0.4,
+  },
+  registerSubtitle: {
+    color: THEME.colors.textSecondary,
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: THEME.spacing.xl,
+  },
+  registerHelperText: {
+    color: THEME.colors.textSecondary,
     fontSize: 13,
     lineHeight: 18,
+    marginTop: THEME.spacing.md,
+    marginBottom: THEME.spacing.lg,
   },
+
+  // Botones sociales (Google / Apple)
+  socialStack: {
+    gap: THEME.spacing.md,
+  },
+  googleBtn: {
+    height: 52,
+    borderRadius: THEME.radius.lg,
+    backgroundColor: THEME.colors.bgSurface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: THEME.spacing.sm + 2,
+    ...THEME.shadows.sm,
+  },
+  googleBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleBadgeText: {
+    color: '#EA4335',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  googleBtnText: {
+    color: THEME.colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  appleBtn: {
+    height: 52,
+    borderRadius: THEME.radius.lg,
+    backgroundColor: '#000000',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: THEME.spacing.sm + 2,
+    ...THEME.shadows.sm,
+  },
+  appleIcon: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    marginTop: -2,
+  },
+  appleBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  // Separador
+  dividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: THEME.spacing.xl,
+    gap: THEME.spacing.md,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: THEME.colors.border,
+  },
+  dividerText: {
+    color: THEME.colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+
+  // Selector Correo vs Apodo/PIN
+  channelRow: {
+    flexDirection: 'row',
+    backgroundColor: THEME.colors.cardHighest,
+    borderRadius: THEME.radius.md,
+    padding: 4,
+    marginBottom: THEME.spacing.lg,
+    gap: 4,
+  },
+  channelPill: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: THEME.radius.sm + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  channelPillActive: {
+    backgroundColor: THEME.colors.bgSurface,
+    ...THEME.shadows.sm,
+  },
+  channelPillText: {
+    color: THEME.colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  channelPillTextActive: {
+    color: THEME.colors.primary,
+    fontWeight: '700',
+  },
+
+  // Formulario
   formStack: {
-    gap: 14,
+    gap: THEME.spacing.md + 2,
   },
   fieldGroup: {
-    gap: 6,
+    gap: THEME.spacing.xs + 2,
   },
   labelRow: {
     flexDirection: 'row',
@@ -875,324 +991,155 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   fieldLabel: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-  },
-  fieldStatusActive: {
-    color: THEME.colors.neonPitch,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  fieldStatusChecking: {
-    color: THEME.colors.outline,
-    fontSize: 11,
+    color: '#374151',
+    fontSize: 13,
     fontWeight: '600',
   },
-  fieldStatusWarn: {
-    color: THEME.colors.goldLight,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  playerInputCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceContainer,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    height: 50,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  playerInputCardFocused: {
-    borderColor: THEME.colors.neonPitch,
-  },
-  countryBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 6,
-    gap: 5,
-  },
-  countryFlag: {
-    fontSize: 13,
-  },
-  countryCode: {
-    color: '#F1FFEF',
+  availabilityMuted: {
+    color: THEME.colors.textMuted,
     fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+    fontWeight: '500',
   },
-  verticalDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: THEME.colors.surfaceHighest,
-    marginHorizontal: 10,
+  availabilityOk: {
+    color: THEME.colors.success,
+    fontSize: 12,
+    fontWeight: '600',
   },
-  playerTextInput: {
-    flex: 1,
-    color: '#F1FFEF',
-    fontSize: 16,
-    fontWeight: '700',
-    paddingVertical: 0,
+  availabilityWarn: {
+    color: THEME.colors.warning,
+    fontSize: 12,
+    fontWeight: '600',
   },
-  clearFieldBtn: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: THEME.colors.surfaceHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 6,
-  },
-  clearFieldIcon: {
-    color: THEME.colors.outline,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  togglePinVisibilityText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  pinSlotsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingTop: 2,
-  },
-  pinSlot: {
-    flex: 1,
-    height: 50,
-    borderRadius: 8,
-    backgroundColor: THEME.colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  pinSlotFilled: {
-    borderColor: 'rgba(0, 255, 135, 0.22)',
-  },
-  pinSlotActive: {
-    backgroundColor: THEME.colors.surfaceHigh,
-    borderColor: 'rgba(0, 255, 135, 0.55)',
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 4,
-  },
-  pinDigitText: {
-    color: '#F1FFEF',
-    fontSize: 22,
-    fontWeight: '800',
-  },
-  pinSlotUnderline: {
-    position: 'absolute',
-    bottom: 6,
-    width: 16,
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: THEME.colors.neonPitch,
-  },
-  pinActiveDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: THEME.colors.neonPitch,
-  },
-  pinInactiveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: THEME.colors.surfaceBright,
-  },
-  emailInputWrapper: {
+  inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceContainer,
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    height: 48,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: THEME.colors.bgSurface,
+    borderRadius: THEME.radius.md + 2,
+    borderWidth: 1.5,
+    borderColor: THEME.colors.borderLight,
+    minHeight: 52,
+    paddingHorizontal: THEME.spacing.lg,
   },
+  inputWrapperFocused: {
+    borderColor: THEME.colors.primary,
+  },
+  inputWrapperError: {
+    borderColor: THEME.colors.danger,
+  },
+  input: {
+    flex: 1,
+    color: THEME.colors.textPrimary,
+    fontSize: 15,
+    paddingVertical: THEME.spacing.md,
+  },
+  eyeBtn: {
+    minWidth: 40,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: -8,
+  },
+  eyeIcon: {
+    fontSize: 17,
+  },
+  errorInline: {
+    color: THEME.colors.danger,
+    fontSize: 12,
+    fontWeight: '500',
+    marginTop: 2,
+  },
+
+  forgotRow: {
+    alignSelf: 'flex-end',
+    marginTop: THEME.spacing.md,
+    marginBottom: THEME.spacing.lg,
+    minHeight: 32,
+    justifyContent: 'center',
+  },
+  forgotText: {
+    color: THEME.colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+
   errorBanner: {
-    marginTop: 12,
-    backgroundColor: THEME.colors.coralErrorBg,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 180, 171, 0.35)',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    backgroundColor: THEME.colors.dangerLight,
+    borderRadius: THEME.radius.md,
+    paddingHorizontal: THEME.spacing.md + 2,
+    paddingVertical: THEME.spacing.md,
+    marginBottom: THEME.spacing.md,
   },
   errorBannerText: {
-    color: THEME.colors.coralError,
-    fontSize: 12,
+    color: THEME.colors.dangerDark,
+    fontSize: 13,
     fontWeight: '600',
-    lineHeight: 17,
   },
-  primaryCtaBtn: {
-    marginTop: 16,
-    height: 48,
-    borderRadius: 999,
-    backgroundColor: THEME.colors.neonPitch,
+
+  primaryBtn: {
+    height: 54,
+    borderRadius: THEME.radius.lg,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.32,
-    shadowRadius: 14,
-    elevation: 6,
+    marginTop: THEME.spacing.xs,
+    ...THEME.shadows.sm,
   },
-  primaryCtaBtnDisabled: {
+  primaryBtnDisabled: {
     opacity: 0.7,
   },
-  primaryCtaInner: {
+  loadingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: THEME.spacing.sm,
   },
-  primaryCtaText: {
-    color: THEME.colors.surfaceLowest,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  primaryCtaArrow: {
-    color: THEME.colors.surfaceLowest,
+  primaryBtnText: {
+    color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '900',
-  },
-  tacticalDividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginVertical: 12,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: THEME.colors.surfaceHighest,
-  },
-  dividerLabel: {
-    color: THEME.colors.outline,
-    fontSize: 10,
     fontWeight: '700',
-    letterSpacing: 1.0,
   },
-  secondaryActionsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  secondaryActionBtn: {
-    flex: 1,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: THEME.colors.surfaceLow,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+
+  switchModeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    marginTop: THEME.spacing.xl,
+    minHeight: 44,
   },
-  secondaryActionBtnAccent: {
-    borderColor: 'rgba(0, 255, 135, 0.24)',
+  switchModeMuted: {
+    color: THEME.colors.textSecondary,
+    fontSize: 14,
   },
-  secondaryActionIcon: {
-    fontSize: 13,
-    color: THEME.colors.neonPitch,
-  },
-  secondaryActionText: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 12,
+  switchModeLink: {
+    color: THEME.colors.primary,
+    fontSize: 14,
     fontWeight: '700',
   },
-  secondaryActionTextAccent: {
-    color: THEME.colors.neonPitch,
-    fontSize: 12,
+
+  // BottomSheet ayuda
+  helpSheetBody: {
+    gap: THEME.spacing.md,
+    paddingBottom: THEME.spacing.lg,
+  },
+  helpSheetText: {
+    color: THEME.colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  helpBold: {
+    color: THEME.colors.textPrimary,
     fontWeight: '700',
   },
-  keypadContainer: {
-    marginTop: 14,
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 12,
-    padding: 8,
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  keypadRow: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  keypadKey: {
-    flex: 1,
-    height: 46,
-    borderRadius: 8,
-    backgroundColor: THEME.colors.surfaceContainer,
+  helpCloseBtn: {
+    height: 48,
+    borderRadius: THEME.radius.lg,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: THEME.spacing.sm,
   },
-  keypadKeyPressed: {
-    backgroundColor: THEME.colors.neonPitch,
-  },
-  keypadDigit: {
-    color: '#F1FFEF',
-    fontSize: 19,
-    fontWeight: '800',
-    lineHeight: 22,
-  },
-  keypadDigitPressed: {
-    color: THEME.colors.surfaceLowest,
-  },
-  keypadSub: {
-    color: THEME.colors.outline,
-    fontSize: 8.5,
+  helpCloseBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 1.2,
-    marginTop: 1,
-  },
-  keypadUtilityKey: {
-    flex: 1,
-    height: 46,
-    borderRadius: 8,
-    backgroundColor: THEME.colors.surfaceLow,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  keypadUtilityKeyPressed: {
-    backgroundColor: THEME.colors.surfaceHigh,
-  },
-  keypadClearText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  keypadBackspaceText: {
-    color: THEME.colors.coralError,
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  securityFooter: {
-    marginTop: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  securityShield: {
-    fontSize: 12,
-  },
-  securityFooterText: {
-    color: THEME.colors.outline,
-    fontSize: 11,
-    fontWeight: '600',
   },
 });

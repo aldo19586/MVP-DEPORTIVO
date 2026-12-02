@@ -8,7 +8,9 @@ import {
   TextInput,
   SafeAreaView,
   Alert,
-  Share
+  Share,
+  KeyboardAvoidingView,
+  Platform
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -204,7 +206,15 @@ export default function LobbyRoomScreen({ lobby, user, onBack, onStartSquadRadar
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
         {/* 2. TOP MATCH ATMOSPHERE CONTEXT CARD */}
         <View style={styles.atmosphereCard}>
           <View style={styles.atmosphereTopRow}>
@@ -536,7 +546,8 @@ export default function LobbyRoomScreen({ lobby, user, onBack, onStartSquadRadar
             </TouchableOpacity>
           </View>
         </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -544,7 +555,7 @@ export default function LobbyRoomScreen({ lobby, user, onBack, onStartSquadRadar
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: THEME.colors.bgSurface
+    backgroundColor: THEME.colors.bgCanvas
   },
   topHeader: {
     flexDirection: 'row',
@@ -552,9 +563,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgSurface,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)'
+    borderBottomColor: THEME.colors.border
   },
   headerLeftRow: {
     flexDirection: 'row',
@@ -562,17 +573,17 @@ const styles = StyleSheet.create({
     gap: 10
   },
   iconBoxBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: THEME.colors.surfaceContainer,
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.cardElevated,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)'
+    borderColor: THEME.colors.border
   },
   backArrowText: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.textPrimary,
     fontSize: 18,
     fontWeight: '900'
   },
@@ -585,10 +596,10 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: THEME.colors.neonPitch
+    backgroundColor: THEME.colors.primary
   },
   waitingKickerText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.9
@@ -600,18 +611,18 @@ const styles = StyleSheet.create({
     marginTop: 1
   },
   headerMainTitle: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 16,
     fontWeight: '800'
   },
   headerPinChip: {
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 5
+    borderRadius: 6
   },
   headerPinChipText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 10.5,
     fontWeight: '900',
     letterSpacing: 1
@@ -634,12 +645,13 @@ const styles = StyleSheet.create({
 
   // 2. TOP MATCH ATMOSPHERE CARD
   atmosphereCard: {
-    backgroundColor: THEME.colors.surfaceLow,
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: 16,
     padding: 15,
     gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.18)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   atmosphereTopRow: {
     flexDirection: 'row',
@@ -648,21 +660,21 @@ const styles = StyleSheet.create({
     gap: 8
   },
   matchHeadlineTitle: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 17,
     fontWeight: '800',
     flex: 1
   },
   copyPinBtn: {
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.3)'
+    borderColor: 'rgba(15, 92, 51, 0.2)'
   },
   copyPinBtnText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 0.8
@@ -675,10 +687,12 @@ const styles = StyleSheet.create({
   venueChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceContainer,
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 6,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     gap: 5,
     flexShrink: 1
   },
@@ -686,19 +700,19 @@ const styles = StyleSheet.create({
     fontSize: 12
   },
   venueChipText: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 11,
     fontWeight: '700',
     flexShrink: 1
   },
   timerChip: {
-    backgroundColor: THEME.colors.surfaceContainer,
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 6
   },
   timerChipText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 11,
     fontWeight: '800'
   },
@@ -706,44 +720,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.cardElevated,
     padding: 8,
     borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     gap: 8
   },
   switchTeamQuickBtn: {
-    backgroundColor: THEME.colors.neonPitch,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 6
+    backgroundColor: THEME.colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8
   },
   switchTeamQuickText: {
-    color: THEME.colors.surfaceLowest,
-    fontSize: 11,
-    fontWeight: '900'
+    color: THEME.colors.textOnPrimary,
+    fontSize: 11.5,
+    fontWeight: '800'
   },
   inviteLinkMiniBtn: {
-    backgroundColor: THEME.colors.surfaceContainer,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 6
+    backgroundColor: THEME.colors.bgSurface,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.border
   },
   inviteLinkMiniText: {
-    color: THEME.colors.onSurface,
-    fontSize: 11,
+    color: THEME.colors.textPrimary,
+    fontSize: 11.5,
     fontWeight: '700'
   },
 
   // 3. TACTICAL PITCH SPLIT VIEW
   pitchOuterCard: {
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: 16,
     padding: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   pitchFieldCanvas: {
-    backgroundColor: '#0A140F',
+    backgroundColor: THEME.colors.primary,
     borderRadius: 12,
     padding: 10,
     position: 'relative',
@@ -757,7 +776,7 @@ const styles = StyleSheet.create({
     left: 8,
     right: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.2)',
     borderRadius: 8
   },
   pitchMidLine: {
@@ -766,7 +785,7 @@ const styles = StyleSheet.create({
     right: 8,
     top: '50%',
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)'
+    backgroundColor: 'rgba(255, 255, 255, 0.22)'
   },
   pitchCenterCircle: {
     position: 'absolute',
@@ -777,7 +796,7 @@ const styles = StyleSheet.create({
     height: 72,
     borderRadius: 36,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)'
+    borderColor: 'rgba(255, 255, 255, 0.22)'
   },
   teamBlock: {
     gap: 6,
@@ -787,7 +806,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(25, 28, 34, 0.94)',
+    backgroundColor: THEME.colors.bgSurface,
     padding: 10,
     borderRadius: 10
   },
@@ -800,12 +819,12 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: THEME.colors.neonPitch,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center'
   },
   teamBadgeTextA: {
-    color: THEME.colors.surfaceLowest,
+    color: THEME.colors.textOnPrimary,
     fontSize: 12.5,
     fontWeight: '900'
   },
@@ -813,27 +832,27 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: THEME.colors.coralError,
+    backgroundColor: THEME.colors.danger,
     alignItems: 'center',
     justifyContent: 'center'
   },
   teamBadgeTextB: {
-    color: '#690005',
+    color: '#FFFFFF',
     fontSize: 12.5,
     fontWeight: '900'
   },
   teamTitleText: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 14,
     fontWeight: '800'
   },
   teamSubtitleA: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 10.5,
     fontWeight: '700'
   },
   teamSubtitleB: {
-    color: THEME.colors.coralError,
+    color: THEME.colors.danger,
     fontSize: 10.5,
     fontWeight: '700'
   },
@@ -841,17 +860,17 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end'
   },
   teamOvrLabel: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 9,
     fontWeight: '800'
   },
   teamOvrValueA: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 16,
     fontWeight: '900'
   },
   teamOvrValueB: {
-    color: THEME.colors.coralError,
+    color: THEME.colors.danger,
     fontSize: 16,
     fontWeight: '900'
   },
@@ -862,7 +881,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(29, 32, 38, 0.88)',
+    backgroundColor: THEME.colors.bgSurface,
     padding: 8,
     borderRadius: 8
   },
@@ -876,12 +895,12 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center'
   },
   numberTextA: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 11,
     fontWeight: '900'
   },
@@ -889,12 +908,12 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.dangerLight,
     alignItems: 'center',
     justifyContent: 'center'
   },
   numberTextB: {
-    color: THEME.colors.coralError,
+    color: THEME.colors.danger,
     fontSize: 11,
     fontWeight: '900'
   },
@@ -904,35 +923,35 @@ const styles = StyleSheet.create({
     gap: 6
   },
   slotNameText: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 13.5,
     fontWeight: '700',
     flexShrink: 1
   },
   capPillA: {
-    backgroundColor: 'rgba(0, 255, 135, 0.2)',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4
   },
   capPillTextA: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 9,
     fontWeight: '900'
   },
   capPillB: {
-    backgroundColor: THEME.colors.coralErrorBg,
+    backgroundColor: THEME.colors.dangerLight,
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4
   },
   capPillTextB: {
-    color: THEME.colors.coralError,
+    color: THEME.colors.danger,
     fontSize: 9,
     fontWeight: '900'
   },
   slotPosOvrText: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 10.5,
     fontWeight: '600'
   },
@@ -942,52 +961,52 @@ const styles = StyleSheet.create({
     borderRadius: 5
   },
   slotStatusReadyA: {
-    backgroundColor: 'rgba(0, 255, 135, 0.15)'
+    backgroundColor: THEME.colors.primaryLight
   },
   slotStatusReadyB: {
-    backgroundColor: THEME.colors.coralErrorBg
+    backgroundColor: THEME.colors.dangerLight
   },
   slotStatusPending: {
-    backgroundColor: THEME.colors.surfaceBright
+    backgroundColor: THEME.colors.warningLight
   },
   slotStatusText: {
     fontSize: 10,
     fontWeight: '900'
   },
   slotStatusTextReadyA: {
-    color: THEME.colors.neonPitch
+    color: THEME.colors.primary
   },
   slotStatusTextReadyB: {
-    color: THEME.colors.coralError
+    color: THEME.colors.danger
   },
   slotStatusTextPending: {
-    color: '#8DCDFF'
+    color: THEME.colors.warning
   },
   emptySlotInviteBtnA: {
-    backgroundColor: 'rgba(29, 32, 38, 0.55)',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: 'rgba(0, 255, 135, 0.35)'
+    borderColor: THEME.colors.accent
   },
   emptySlotInviteTextA: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 11.5,
     fontWeight: '800'
   },
   emptySlotInviteBtnB: {
-    backgroundColor: 'rgba(29, 32, 38, 0.55)',
+    backgroundColor: 'rgba(255, 255, 255, 0.92)',
     paddingVertical: 10,
     borderRadius: 8,
     alignItems: 'center',
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: 'rgba(255, 180, 171, 0.35)'
+    borderColor: THEME.colors.danger
   },
   emptySlotInviteTextB: {
-    color: THEME.colors.coralError,
+    color: THEME.colors.danger,
     fontSize: 11.5,
     fontWeight: '800'
   },
@@ -1000,45 +1019,47 @@ const styles = StyleSheet.create({
   vsPillBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(11, 14, 20, 0.94)',
+    backgroundColor: THEME.colors.bgSurface,
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: THEME.radius.pill,
     gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   vsOvrA: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 11,
     fontWeight: '900'
   },
   vsBadgeCore: {
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 4
   },
   vsBadgeCoreText: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1
   },
   vsOvrB: {
-    color: THEME.colors.coralError,
+    color: THEME.colors.danger,
     fontSize: 11,
     fontWeight: '900'
   },
 
   // 4. TACTICAL MINI-CHAT
   tacticalChatCard: {
-    backgroundColor: THEME.colors.surfaceLow,
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: 16,
     padding: 12,
     gap: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   chatHeaderRow: {
     flexDirection: 'row',
@@ -1054,8 +1075,8 @@ const styles = StyleSheet.create({
     fontSize: 14
   },
   chatHeaderTitle: {
-    color: '#F1FFEF',
-    fontSize: 12,
+    color: THEME.colors.textPrimary,
+    fontSize: 12.5,
     fontWeight: '800'
   },
   audioBarsRow: {
@@ -1066,31 +1087,33 @@ const styles = StyleSheet.create({
   audioBar: {
     width: 3,
     borderRadius: 1.5,
-    backgroundColor: THEME.colors.neonPitch
+    backgroundColor: THEME.colors.primary
   },
   messagesListBox: {
     gap: 5
   },
   emptyChatHint: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 11.5,
     fontStyle: 'italic'
   },
   messageLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    backgroundColor: 'rgba(29, 32, 38, 0.75)',
-    padding: 7,
-    borderRadius: 6,
+    backgroundColor: THEME.colors.cardElevated,
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderLight,
     gap: 6
   },
   messageSender: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 11,
     fontWeight: '800'
   },
   messageBody: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.textPrimary,
     fontSize: 12,
     flex: 1
   },
@@ -1100,15 +1123,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   quickPresetPill: {
-    backgroundColor: THEME.colors.surfaceContainer,
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)'
+    paddingVertical: 6,
+    borderRadius: THEME.radius.pill
   },
   quickPresetText: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.primary,
     fontSize: 11,
     fontWeight: '700'
   },
@@ -1119,44 +1140,49 @@ const styles = StyleSheet.create({
   },
   chatInput: {
     flex: 1,
-    height: 38,
-    backgroundColor: THEME.colors.surfaceContainer,
-    borderRadius: 8,
+    height: 42,
+    backgroundColor: THEME.colors.cardElevated,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     paddingHorizontal: 12,
-    color: THEME.colors.onSurface,
-    fontSize: 12.5
+    color: THEME.colors.textPrimary,
+    fontSize: 13
   },
   chatSendBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 8,
-    backgroundColor: THEME.colors.neonPitch,
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center'
   },
   chatSendBtnText: {
-    color: THEME.colors.surfaceLowest,
-    fontSize: 14,
+    color: THEME.colors.textOnPrimary,
+    fontSize: 15,
     fontWeight: '900'
   },
 
   // 5. BOTTOM CONTROL DOCK
   bottomDockCard: {
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: 16,
     padding: 14,
     gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   quotaReminderBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderLight
   },
   quotaLeftRow: {
     flexDirection: 'row',
@@ -1167,15 +1193,15 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: THEME.colors.neonSecondary
+    backgroundColor: THEME.colors.primary
   },
   quotaBoldText: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 11.5,
     fontWeight: '800'
   },
   quotaRightSub: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 11,
     fontWeight: '600'
   },
@@ -1183,25 +1209,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 46,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: 12,
     gap: 8
   },
   readyToggleBtnActive: {
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.primaryLight,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.35)'
+    borderColor: THEME.colors.primary
   },
   readyToggleBtnIdle: {
-    backgroundColor: THEME.colors.surfaceContainer
+    backgroundColor: THEME.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: THEME.colors.border
   },
   readyToggleIcon: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 16,
     fontWeight: '900'
   },
   readyToggleText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 13.5,
     fontWeight: '900',
     letterSpacing: 0.6
@@ -1211,22 +1239,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     height: 50,
-    borderRadius: 10,
-    backgroundColor: THEME.colors.neonPitch,
+    borderRadius: 12,
+    backgroundColor: THEME.colors.primary,
     gap: 8,
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.45,
-    shadowRadius: 14,
-    elevation: 6
+    ...THEME.shadows.md
   },
   launchBoltIcon: {
-    color: THEME.colors.surfaceLowest,
+    color: THEME.colors.textOnPrimary,
     fontSize: 17,
     fontWeight: '900'
   },
   launchMatchmakingText: {
-    color: THEME.colors.surfaceLowest,
+    color: THEME.colors.textOnPrimary,
     fontSize: 14,
     fontWeight: '900',
     letterSpacing: 0.8
@@ -1241,12 +1265,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4
   },
   subActionRulesText: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 11.5,
     fontWeight: '700'
   },
   subActionLeaveText: {
-    color: THEME.colors.coralError,
+    color: THEME.colors.danger,
     fontSize: 11.5,
     fontWeight: '800'
   }

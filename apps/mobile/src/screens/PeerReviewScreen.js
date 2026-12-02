@@ -974,9 +974,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgSurface,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)'
+    borderBottomColor: THEME.colors.border
   },
   topBarLeft: {
     flexDirection: 'row',
@@ -1045,13 +1045,14 @@ const styles = StyleSheet.create({
     gap: 16
   },
   telemetryCard: {
-    backgroundColor: THEME.colors.surfaceLow,
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: THEME.radius.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: THEME.colors.border,
     position: 'relative',
-    overflow: 'hidden'
+    overflow: 'hidden',
+    ...THEME.shadows.sm
   },
   telemetryBadgesRow: {
     flexDirection: 'row',
@@ -1089,7 +1090,7 @@ const styles = StyleSheet.create({
   fairPlayPillText: {
     fontSize: 9,
     fontWeight: '800',
-    color: THEME.colors.secondary,
+    color: THEME.colors.primary,
     letterSpacing: 0.5
   },
   telemetryTitle: {
@@ -1131,7 +1132,7 @@ const styles = StyleSheet.create({
   progressPercent: {
     fontSize: 10,
     fontWeight: '800',
-    color: THEME.colors.secondary
+    color: THEME.colors.primary
   },
   progressBarTrack: {
     height: 6,
@@ -1164,7 +1165,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5
   },
   filterBtnTextActive: {
-    color: '#00210B'
+    color: THEME.colors.textOnPrimary
   },
   carouselSection: {
     gap: 8
@@ -1216,7 +1217,7 @@ const styles = StyleSheet.create({
     zIndex: 10
   },
   evaluatingBadgeText: {
-    color: '#00210B',
+    color: THEME.colors.textOnPrimary,
     fontSize: 8,
     fontWeight: '900',
     letterSpacing: 0.6
@@ -1234,7 +1235,7 @@ const styles = StyleSheet.create({
     zIndex: 10
   },
   savedBadgeText: {
-    color: '#00210B',
+    color: THEME.colors.textOnPrimary,
     fontSize: 10,
     fontWeight: '900'
   },
@@ -1257,15 +1258,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -2,
     right: -2,
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgSurface,
     borderRadius: 6,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)'
+    borderColor: THEME.colors.border
   },
   dorsalTagText: {
-    color: THEME.colors.secondary,
+    color: THEME.colors.primary,
     fontSize: 8,
     fontWeight: '900'
   },
@@ -1295,10 +1296,10 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.surfaceHigh
   },
   cardStatusPillActive: {
-    backgroundColor: 'rgba(0, 230, 118, 0.2)'
+    backgroundColor: THEME.colors.primaryLight
   },
   cardStatusPillSaved: {
-    backgroundColor: 'rgba(0, 230, 118, 0.15)'
+    backgroundColor: THEME.colors.primaryLight
   },
   cardStatusPillText: {
     fontSize: 8,
@@ -1309,15 +1310,16 @@ const styles = StyleSheet.create({
     color: THEME.colors.primary
   },
   cardStatusPillTextSaved: {
-    color: THEME.colors.secondary
+    color: THEME.colors.primary
   },
   activePlayerSection: {
-    backgroundColor: THEME.colors.surfaceContainer,
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: THEME.radius.lg,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 12
+    borderColor: THEME.colors.border,
+    gap: 12,
+    ...THEME.shadows.sm
   },
   heroSummaryBanner: {
     flexDirection: 'row',
@@ -1350,7 +1352,7 @@ const styles = StyleSheet.create({
     borderColor: THEME.colors.primary
   },
   heroPositionText: {
-    color: THEME.colors.secondary,
+    color: THEME.colors.primary,
     fontSize: 8,
     fontWeight: '900'
   },
@@ -1403,8 +1405,10 @@ const styles = StyleSheet.create({
     color: THEME.colors.gold
   },
   metricCard: {
-    backgroundColor: THEME.colors.surfaceLow,
+    backgroundColor: THEME.colors.cardElevated,
     borderRadius: THEME.radius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderLight,
     padding: 12,
     gap: 10
   },
@@ -1430,7 +1434,7 @@ const styles = StyleSheet.create({
   metricValueDesc: {
     fontSize: 10,
     fontWeight: '800',
-    color: THEME.colors.secondary
+    color: THEME.colors.primary
   },
   fairPlayTierRow: {
     flexDirection: 'row',
@@ -1438,24 +1442,24 @@ const styles = StyleSheet.create({
   },
   fpTierBtn: {
     flex: 1,
-    backgroundColor: THEME.colors.surfaceLowest,
-    borderRadius: 6,
+    backgroundColor: THEME.colors.bgSurface,
+    borderRadius: 8,
     paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'transparent'
+    borderColor: THEME.colors.border
   },
   fpTierBtnConflict: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: THEME.colors.dangerLight,
     borderColor: THEME.colors.danger
   },
   fpTierBtnNeutral: {
-    backgroundColor: THEME.colors.surfaceHighest,
-    borderColor: 'rgba(255, 255, 255, 0.2)'
+    backgroundColor: THEME.colors.cardElevated,
+    borderColor: THEME.colors.borderHover
   },
   fpTierBtnTop: {
-    backgroundColor: 'rgba(0, 230, 118, 0.15)',
+    backgroundColor: THEME.colors.primaryLight,
     borderColor: THEME.colors.primary
   },
   fpTierEmoji: {
@@ -1479,8 +1483,10 @@ const styles = StyleSheet.create({
   starsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-around',
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgSurface,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     paddingVertical: 6
   },
   starTouch: {
@@ -1488,7 +1494,7 @@ const styles = StyleSheet.create({
   },
   starIcon: {
     fontSize: 26,
-    color: THEME.colors.surfaceVariant || '#32353C'
+    color: THEME.colors.borderHover
   },
   starIconActive: {
     color: THEME.colors.gold
@@ -1500,12 +1506,12 @@ const styles = StyleSheet.create({
   },
   punctualityPill: {
     flex: 1,
-    backgroundColor: THEME.colors.surfaceLowest,
-    borderRadius: 6,
+    backgroundColor: THEME.colors.bgSurface,
+    borderRadius: 8,
     paddingVertical: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)'
+    borderColor: THEME.colors.border
   },
   punctualityPillActive: {
     backgroundColor: THEME.colors.primary,
@@ -1517,7 +1523,7 @@ const styles = StyleSheet.create({
     color: THEME.colors.textSecondary
   },
   punctualityPillTextActive: {
-    color: '#00210B'
+    color: THEME.colors.textOnPrimary
   },
   medalsGrid: {
     flexDirection: 'row',
@@ -1526,16 +1532,16 @@ const styles = StyleSheet.create({
   },
   medalCard: {
     width: '48%',
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgSurface,
     borderRadius: 8,
     padding: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
     gap: 4
   },
   medalCardActive: {
     borderColor: THEME.colors.primary,
-    backgroundColor: 'rgba(0, 230, 118, 0.12)'
+    backgroundColor: THEME.colors.primaryLight
   },
   medalCardTop: {
     flexDirection: 'row',
@@ -1554,7 +1560,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center'
   },
   checkMiniText: {
-    color: '#00210B',
+    color: THEME.colors.textOnPrimary,
     fontSize: 8,
     fontWeight: '900'
   },
@@ -1580,9 +1586,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgSurface,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)'
+    borderColor: THEME.colors.border
   },
   chipBtnActive: {
     backgroundColor: THEME.colors.primary,
@@ -1594,7 +1600,7 @@ const styles = StyleSheet.create({
     color: THEME.colors.textSecondary
   },
   chipTextActive: {
-    color: '#00210B',
+    color: THEME.colors.textOnPrimary,
     fontWeight: '900'
   },
   commentLabel: {
@@ -1605,25 +1611,25 @@ const styles = StyleSheet.create({
   },
   commentInput: {
     height: 40,
-    backgroundColor: THEME.colors.surfaceLowest,
-    borderRadius: 6,
+    backgroundColor: THEME.colors.bgSurface,
+    borderRadius: 8,
     paddingHorizontal: 10,
-    fontSize: 11,
+    fontSize: 12,
     color: THEME.colors.textPrimary,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)'
+    borderColor: THEME.colors.border
   },
   actionsFooter: {
     gap: 12,
     marginTop: 4
   },
   nextPlayerBtn: {
-    backgroundColor: THEME.colors.surfaceHigh,
-    borderRadius: 8,
+    backgroundColor: THEME.colors.bgSurface,
+    borderRadius: 10,
     paddingVertical: 12,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)'
+    borderColor: THEME.colors.border
   },
   nextPlayerBtnText: {
     color: THEME.colors.textPrimary,
@@ -1633,15 +1639,11 @@ const styles = StyleSheet.create({
   },
   submitMainBtn: {
     backgroundColor: THEME.colors.primary,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: THEME.colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8
+    ...THEME.shadows.md
   },
   submitMainBtnDisabled: {
     opacity: 0.6
@@ -1655,14 +1657,14 @@ const styles = StyleSheet.create({
     fontSize: 16
   },
   submitMainBtnText: {
-    color: '#00210B',
+    color: THEME.colors.textOnPrimary,
     fontSize: 13,
     fontWeight: '900',
     letterSpacing: 0.6
   },
   protocolCard: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(22, 27, 34, 0.8)',
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: THEME.radius.lg,
     padding: 12,
     borderWidth: 1,

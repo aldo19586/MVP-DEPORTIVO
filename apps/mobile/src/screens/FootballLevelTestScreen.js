@@ -7,12 +7,14 @@ import {
   ScrollView,
   SafeAreaView,
   ActivityIndicator,
-  Alert
+  StatusBar,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { api } from '../services/api';
 import { storage } from '../services/storage';
 import { THEME } from '../theme';
+import Toast from '../components/Toast';
+import BottomSheet from '../components/BottomSheet';
 
 const COMMON_QUESTIONS = [
   // FÍSICO (20%)
@@ -382,7 +384,14 @@ const POSITION_QUESTIONS = {
 };
 
 export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }) {
-  const userPos = user?.position === 'POR' ? 'Portero' : user?.position === 'DEF' ? 'Defensa' : user?.position === 'MED' ? 'Mediocampista' : 'Delantero';
+  const userPos =
+    user?.position === 'POR'
+      ? 'Portero'
+      : user?.position === 'DEF'
+      ? 'Defensa'
+      : user?.position === 'MED'
+      ? 'Mediocampista'
+      : 'Delantero';
   const posQuestions = POSITION_QUESTIONS[userPos] || POSITION_QUESTIONS.Delantero;
   const allQuestions = [...COMMON_QUESTIONS, ...posQuestions];
 
@@ -390,6 +399,12 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
   const [answers, setAnswers] = useState(Array(14).fill(null));
   const [loading, setLoading] = useState(false);
   const [testResult, setTestResult] = useState(null);
+  const [helpVisible, setHelpVisible] = useState(false);
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
+
+  const showToast = (message, type = 'info') => {
+    setToast({ visible: true, message, type });
+  };
 
   // Reanudar test si existían respuestas guardadas localmente (MS-10 / V-05)
   useEffect(() => {
@@ -398,7 +413,7 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
         const partial = await storage.getPartialTestAnswers();
         if (Array.isArray(partial) && partial.length === 14) {
           setAnswers(partial);
-          const nextUnanswered = partial.findIndex(a => a === null);
+          const nextUnanswered = partial.findIndex((a) => a === null);
           if (nextUnanswered !== -1) {
             setCurrentIndex(nextUnanswered);
           } else {
@@ -412,23 +427,11 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
   }, []);
 
   const currentQ = allQuestions[currentIndex];
-  const answeredCount = answers.filter(a => a !== null).length;
-  const progressPercent = Math.round(((currentIndex + 1) / 14) * 100);
-
-  // Estimador de OVR en vivo según las respuestas seleccionadas hasta ahora
-  const answeredPoints = answers.reduce((acc, letter) => {
-    if (!letter) return acc;
-    const pts = letter === 'E' ? 100 : letter === 'D' ? 75 : letter === 'C' ? 50 : letter === 'B' ? 25 : 0;
-    return acc + pts;
-  }, 0);
-  const liveAvg = answeredCount > 0 ? answeredPoints / answeredCount : 50;
-  const liveOvr = Math.round(50 + (liveAvg / 100) * 35);
-  const livePac = Math.min(85, Math.max(45, Math.round(liveOvr + 2)));
-  const livePas = Math.min(85, Math.max(45, Math.round(liveOvr - 1)));
-  const livePhy = Math.min(85, Math.max(45, Math.round(liveOvr + 1)));
 
   const handleSelectOption = (letter) => {
-    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); } catch {}
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
     const updated = [...answers];
     updated[currentIndex] = letter;
     setAnswers(updated);
@@ -446,23 +449,24 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
 
   const handlePrev = () => {
     if (currentIndex > 0) {
-      try { Haptics.selectionAsync(); } catch {}
+      try {
+        Haptics.selectionAsync();
+      } catch {}
       setCurrentIndex(currentIndex - 1);
     }
   };
 
   const handleHelp = () => {
-    try { Haptics.selectionAsync(); } catch {}
-    Alert.alert(
-      'Test Táctico Oficial MatchSport',
-      'Este test de 14 preguntas calibrará tus 6 atributos FIFA (RIT, TIR, PAS, REG, DEF, FIS) y tu rating Glicko-2 inicial sin trampas ni números al azar. Responde con total honestidad: el sistema premiará tu juego limpio.'
-    );
+    try {
+      Haptics.selectionAsync();
+    } catch {}
+    setHelpVisible(true);
   };
 
   const handleSubmitTest = async () => {
-    const unanswered = answers.findIndex(a => a === null);
+    const unanswered = answers.findIndex((a) => a === null);
     if (unanswered !== -1) {
-      Alert.alert('Pregunta pendiente', `Por favor responde la pregunta ${unanswered + 1} antes de finalizar.`);
+      showToast(`Responde la pregunta ${unanswered + 1} antes de finalizar.`, 'warning');
       setCurrentIndex(unanswered);
       return;
     }
@@ -474,7 +478,7 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
       const res = await api.submitFootballTest({
         userId: user.id,
         answers,
-        position: userPos
+        position: userPos,
       });
 
       // Limpiar progreso parcial una vez completado satisfactoriamente
@@ -486,7 +490,7 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
         testScore: res.result?.score,
         testLevel: res.result?.level,
         testBreakdown: res.result?.breakdown,
-        futStats: res.result?.futStats || res.user?.futStats
+        futStats: res.result?.futStats || res.user?.futStats,
       };
 
       await storage.saveUserSession(updatedUser);
@@ -494,7 +498,7 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
       setTestResult(res.result);
     } catch (err) {
       console.error('[TEST] Error enviando:', err);
-      Alert.alert('Error', err.message || 'No se pudo procesar el test de fútbol.');
+      showToast(err.message || 'No se pudo procesar el test de fútbol.', 'error');
     } finally {
       setLoading(false);
     }
@@ -507,6 +511,7 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
     const { score, level, breakdown, futStats } = testResult;
     return (
       <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor={THEME.colors.bgCanvas} />
         <ScrollView contentContainerStyle={styles.resultScroll} showsVerticalScrollIndicator={false}>
           <View style={styles.resultHeader}>
             <View style={styles.resultBadgeWrap}>
@@ -538,75 +543,49 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
             {/* 6 Atributos Deterministas de la Carta */}
             {futStats && (
               <View style={styles.futStatsGrid}>
-                <View style={styles.futStatCol}>
-                  <Text style={styles.futStatLabel}>RIT</Text>
-                  <Text style={styles.futStatVal}>{futStats.rit}</Text>
-                </View>
-                <View style={styles.futStatCol}>
-                  <Text style={styles.futStatLabel}>TIR</Text>
-                  <Text style={styles.futStatVal}>{futStats.tir}</Text>
-                </View>
-                <View style={styles.futStatCol}>
-                  <Text style={styles.futStatLabel}>PAS</Text>
-                  <Text style={styles.futStatVal}>{futStats.pas}</Text>
-                </View>
-                <View style={styles.futStatCol}>
-                  <Text style={styles.futStatLabel}>REG</Text>
-                  <Text style={styles.futStatVal}>{futStats.reg}</Text>
-                </View>
-                <View style={styles.futStatCol}>
-                  <Text style={styles.futStatLabel}>DEF</Text>
-                  <Text style={styles.futStatVal}>{futStats.def}</Text>
-                </View>
-                <View style={styles.futStatCol}>
-                  <Text style={styles.futStatLabel}>FIS</Text>
-                  <Text style={styles.futStatVal}>{futStats.fis}</Text>
-                </View>
+                {[
+                  { label: 'RIT', val: futStats.rit },
+                  { label: 'TIR', val: futStats.tir },
+                  { label: 'PAS', val: futStats.pas },
+                  { label: 'REG', val: futStats.reg },
+                  { label: 'DEF', val: futStats.def },
+                  { label: 'FIS', val: futStats.fis },
+                ].map((stat) => (
+                  <View key={stat.label} style={styles.futStatCol}>
+                    <Text style={styles.futStatLabel}>{stat.label}</Text>
+                    <Text style={styles.futStatVal}>{stat.val}</Text>
+                  </View>
+                ))}
               </View>
             )}
 
             {/* Desglose por Categorías Oficiales */}
             <View style={styles.categoriesWrap}>
-              <View style={styles.categoryRow}>
-                <Text style={styles.catName}>FÍSICO (20%)</Text>
-                <View style={styles.catTrack}>
-                  <View style={[styles.catFill, { width: `${breakdown?.fisico || 50}%` }]} />
+              {[
+                { label: 'FÍSICO (20%)', val: breakdown?.fisico || 0 },
+                { label: 'TÉCNICA (25%)', val: breakdown?.tecnica || 0 },
+                { label: 'LECTURA (20%)', val: breakdown?.lectura || 0 },
+                { label: 'POSICIÓN (35%)', val: breakdown?.posicion || 0 },
+              ].map((cat) => (
+                <View key={cat.label} style={styles.categoryRow}>
+                  <Text style={styles.catName}>{cat.label}</Text>
+                  <View style={styles.catTrack}>
+                    <View style={[styles.catFill, { width: `${cat.val || 50}%` }]} />
+                  </View>
+                  <Text style={styles.catVal}>{cat.val}</Text>
                 </View>
-                <Text style={styles.catVal}>{breakdown?.fisico || 0}</Text>
-              </View>
-
-              <View style={styles.categoryRow}>
-                <Text style={styles.catName}>TÉCNICA (25%)</Text>
-                <View style={styles.catTrack}>
-                  <View style={[styles.catFill, { width: `${breakdown?.tecnica || 50}%` }]} />
-                </View>
-                <Text style={styles.catVal}>{breakdown?.tecnica || 0}</Text>
-              </View>
-
-              <View style={styles.categoryRow}>
-                <Text style={styles.catName}>LECTURA (20%)</Text>
-                <View style={styles.catTrack}>
-                  <View style={[styles.catFill, { width: `${breakdown?.lectura || 50}%` }]} />
-                </View>
-                <Text style={styles.catVal}>{breakdown?.lectura || 0}</Text>
-              </View>
-
-              <View style={styles.categoryRow}>
-                <Text style={styles.catName}>POSICIÓN (35%)</Text>
-                <View style={styles.catTrack}>
-                  <View style={[styles.catFill, { width: `${breakdown?.posicion || 50}%` }]} />
-                </View>
-                <Text style={styles.catVal}>{breakdown?.posicion || 0}</Text>
-              </View>
+              ))}
             </View>
 
             {/* Análisis Cualitativo */}
             <View style={styles.analysisBox}>
               <Text style={styles.analysisText}>
-                💪 <Text style={{ fontWeight: '800', color: THEME.colors.neonPitch }}>Fortaleza:</Text> {breakdown?.strongPoint || 'Juego en equipo'}
+                💪 <Text style={styles.analysisStrong}>Fortaleza:</Text>{' '}
+                {breakdown?.strongPoint || 'Juego en equipo'}
               </Text>
               <Text style={styles.analysisText}>
-                📈 <Text style={{ fontWeight: '800', color: THEME.colors.gold }}>Margen de mejora:</Text> {breakdown?.weakPoint || 'Resistencia'}
+                📈 <Text style={styles.analysisImprove}>Margen de mejora:</Text>{' '}
+                {breakdown?.weakPoint || 'Resistencia'}
               </Text>
             </View>
           </View>
@@ -614,7 +593,9 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
           {/* Nota Oficial de Transparencia */}
           <View style={styles.infoBox}>
             <Text style={styles.infoBoxText}>
-              ℹ️ <Text style={{ fontWeight: '800', color: '#F1FFEF' }}>Nivel inicial estimado:</Text> Este puntaje es tu punto de partida derivado de tus 14 respuestas. Calibrará matemáticamente mediante Glicko-2 conforme disputes partidos oficiales en MatchSport.
+              ℹ️ <Text style={styles.infoBoxStrong}>Nivel inicial estimado:</Text> Este puntaje es
+              tu punto de partida derivado de tus 14 respuestas. Se calibrará mediante Glicko-2
+              conforme disputes partidos oficiales en MatchSport.
             </Text>
           </View>
 
@@ -622,6 +603,9 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
           <TouchableOpacity
             style={styles.startPlayingBtn}
             onPress={() => {
+              try {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              } catch {}
               if (onFinishTest) onFinishTest();
             }}
             activeOpacity={0.88}
@@ -634,34 +618,38 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
   }
 
   // ==========================================
-  // PANTALLA PRINCIPAL: CUESTIONARIO DE 14 PREGUNTAS (OBSIDIAN PITCH)
+  // PANTALLA PRINCIPAL: CUESTIONARIO DE 14 PREGUNTAS (LIGHT MODE)
   // ==========================================
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#07090E" />
+      <StatusBar barStyle="dark-content" backgroundColor={THEME.colors.bgSurface} />
 
       {/* 1. Header Superior Fijo con Navegación y Progreso Integrado */}
       <View style={styles.topHeader}>
         <View style={styles.topHeaderNavRow}>
           {onCancel ? (
-            <TouchableOpacity style={styles.circleBtn} onPress={onCancel} accessibilityLabel="Volver atrás">
+            <TouchableOpacity
+              style={styles.circleBtn}
+              onPress={onCancel}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityLabel="Volver atrás"
+            >
               <Text style={styles.circleBtnText}>←</Text>
             </TouchableOpacity>
           ) : (
-            <View style={{ width: 40 }} />
+            <View style={{ width: 44 }} />
           )}
 
-          <Text style={styles.headerCenterTitle}>TEST DE CALIBRACIÓN</Text>
+          <Text style={styles.headerCenterTitle}>PASO 2 DE 2 • TEST TÁCTICO</Text>
 
-          {onCancel ? (
-            <TouchableOpacity style={styles.circleBtn} onPress={onCancel} accessibilityLabel="Cerrar test">
-              <Text style={[styles.circleBtnText, { fontSize: 15 }]}>✕</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity style={styles.circleBtn} onPress={handleHelp} accessibilityLabel="Ayuda">
-              <Text style={styles.circleBtnText}>?</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={styles.circleBtn}
+            onPress={handleHelp}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityLabel="Ayuda"
+          >
+            <Text style={styles.circleBtnText}>?</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Sub-fila: Contador de Pregunta y Categoría */}
@@ -680,7 +668,7 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
               key={`seg-${idx}`}
               style={[
                 styles.segmentPiece,
-                idx <= currentIndex && styles.segmentPieceActive
+                idx <= currentIndex && styles.segmentPieceActive,
               ]}
             />
           ))}
@@ -706,32 +694,40 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
             return (
               <TouchableOpacity
                 key={opt.letter}
-                style={[
-                  styles.optionCard,
-                  isSelected && styles.optionCardSelected,
-                ]}
+                style={[styles.optionCard, isSelected && styles.optionCardSelected]}
                 onPress={() => handleSelectOption(opt.letter)}
-                activeOpacity={0.88}
+                activeOpacity={0.86}
               >
                 {isSelected && <View style={styles.selectedGlowBar} />}
 
                 <View style={styles.optionHeaderRow}>
-                  <View style={[styles.optionIconBox, isSelected && styles.optionIconBoxSelected]}>
-                    <Text style={styles.optionIcon}>{opt.icon || '⚽'}</Text>
+                  <View
+                    style={[
+                      styles.optionIconBox,
+                      isSelected && styles.optionIconBoxSelected,
+                    ]}
+                  >
+                    <Text style={styles.optionIcon}>{opt.icon || opt.letter}</Text>
                   </View>
 
                   <View style={styles.optionTextContainer}>
-                    <Text style={[styles.optionDescText, isSelected && styles.optionDescTextSelected]}>
+                    <Text
+                      style={[
+                        styles.optionDescText,
+                        isSelected && styles.optionDescTextSelected,
+                      ]}
+                    >
                       {opt.text}
                     </Text>
                   </View>
 
-                  <View style={[styles.radioIndicator, isSelected && styles.radioIndicatorSelected]}>
-                    {isSelected ? (
-                      <Text style={styles.radioCheckIcon}>✓</Text>
-                    ) : (
-                      <View style={styles.radioInnerUnselected} />
-                    )}
+                  <View
+                    style={[
+                      styles.radioIndicator,
+                      isSelected && styles.radioIndicatorSelected,
+                    ]}
+                  >
+                    {isSelected ? <Text style={styles.radioCheckIcon}>✓</Text> : null}
                   </View>
                 </View>
               </TouchableOpacity>
@@ -740,7 +736,7 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
         </View>
       </ScrollView>
 
-      {/* 3. Barra de Acciones Fija Inferior */}
+      {/* 3. Barra de Acciones Fija Inferior (Thumb Zone) */}
       <View style={styles.fixedBottomBar}>
         <View style={styles.bottomActionsRow}>
           {currentIndex > 0 && (
@@ -751,13 +747,16 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
 
           {currentIndex === 13 ? (
             <TouchableOpacity
-              style={[styles.nextCtaBtn, answers[13] === null && { opacity: 0.5 }]}
+              style={[
+                styles.nextCtaBtn,
+                (loading || answers[13] === null) && { opacity: 0.55 },
+              ]}
               onPress={handleSubmitTest}
               disabled={loading || answers[13] === null}
               activeOpacity={0.88}
             >
               {loading ? (
-                <ActivityIndicator color={THEME.colors.surfaceLowest} />
+                <ActivityIndicator color={THEME.colors.textOnPrimary} />
               ) : (
                 <Text style={styles.nextCtaBtnText}>CALCULAR MI CARTA FUT ➔</Text>
               )}
@@ -767,9 +766,15 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
               style={styles.nextCtaBtn}
               onPress={() => {
                 if (answers[currentIndex]) {
+                  try {
+                    Haptics.selectionAsync();
+                  } catch {}
                   setCurrentIndex(currentIndex + 1);
                 } else {
-                  Alert.alert('Selecciona una opción', 'Elige una de las alternativas antes de continuar.');
+                  try {
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+                  } catch {}
+                  showToast('Elige una alternativa antes de continuar.', 'warning');
                 }
               }}
               activeOpacity={0.88}
@@ -778,12 +783,33 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
             </TouchableOpacity>
           )}
         </View>
-
-        {/* Barra Home Indicator estilo iOS */}
-        <View style={styles.homeIndicatorWrapper}>
-          <View style={styles.homeIndicator} />
-        </View>
       </View>
+
+      {/* Bottom Sheet de Ayuda */}
+      <BottomSheet
+        visible={helpVisible}
+        onClose={() => setHelpVisible(false)}
+        title="Test Táctico Oficial"
+        subtitle="Calibración inicial de 14 preguntas"
+      >
+        <Text style={styles.helpSheetBody}>
+          Este cuestionario calibra tus 6 atributos FIFA (RIT, TIR, PAS, REG, DEF, FIS) y tu rating Glicko-2 inicial. Responde con honestidad para disfrutar de partidos parejos desde el primer día.
+        </Text>
+        <TouchableOpacity
+          style={styles.helpSheetBtn}
+          onPress={() => setHelpVisible(false)}
+          activeOpacity={0.88}
+        >
+          <Text style={styles.helpSheetBtnText}>Continuar con el test</Text>
+        </TouchableOpacity>
+      </BottomSheet>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 }
@@ -791,16 +817,16 @@ export default function FootballLevelTestScreen({ user, onFinishTest, onCancel }
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#07090E',
+    backgroundColor: THEME.colors.bgCanvas,
   },
   topHeader: {
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 12,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingTop: THEME.spacing.sm,
+    paddingBottom: THEME.spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
-    backgroundColor: '#07090E',
-    gap: 10,
+    borderBottomColor: THEME.colors.border,
+    backgroundColor: THEME.colors.bgSurface,
+    gap: THEME.spacing.md,
     zIndex: 10,
   },
   topHeaderNavRow: {
@@ -809,127 +835,114 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   circleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    width: 44,
+    height: 44,
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   circleBtnText: {
-    color: '#F1FFEF',
-    fontSize: 16,
-    fontWeight: '800',
+    color: THEME.colors.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
   },
   headerCenterTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
+    color: THEME.colors.textSecondary,
+    fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.7,
   },
   progressMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 2,
   },
   progressStepText: {
-    color: '#94A3B8',
-    fontSize: 12,
+    color: THEME.colors.textPrimary,
+    fontSize: 13,
     fontWeight: '700',
-    letterSpacing: 0.3,
   },
   categoryPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 255, 135, 0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.25)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    gap: 5,
+    backgroundColor: THEME.colors.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: THEME.radius.pill,
+    gap: 6,
   },
   categoryPillDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#00FF87',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: THEME.colors.primary,
   },
   categoryPillText: {
-    color: '#00FF87',
-    fontSize: 10,
+    color: THEME.colors.primary,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
   },
   segmentedBar: {
     flexDirection: 'row',
     gap: 4,
     width: '100%',
-    height: 4.5,
+    height: 5,
   },
   segmentPiece: {
     flex: 1,
     height: '100%',
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 3,
+    backgroundColor: THEME.colors.border,
   },
   segmentPieceActive: {
-    backgroundColor: '#00FF87',
-    shadowColor: '#00FF87',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 4,
+    backgroundColor: THEME.colors.primary,
   },
   scrollArea: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 28,
-    gap: 16,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingTop: THEME.spacing.lg,
+    paddingBottom: THEME.spacing.xxl,
+    gap: THEME.spacing.lg,
   },
   questionBlock: {
     gap: 6,
-    paddingBottom: 2,
   },
   questionTitle: {
-    color: '#FFFFFF',
-    fontSize: 21,
+    color: THEME.colors.textPrimary,
+    fontSize: 22,
     fontWeight: '800',
     letterSpacing: -0.3,
-    lineHeight: 27,
+    lineHeight: 28,
   },
   questionContext: {
-    color: '#94A3B8',
-    fontSize: 13.5,
-    lineHeight: 19,
-    fontWeight: '400',
+    color: THEME.colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
   },
   optionsStack: {
-    gap: 11,
+    gap: THEME.spacing.md,
   },
   optionCard: {
-    backgroundColor: '#10141D',
-    borderRadius: 16,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
     paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: THEME.spacing.lg,
+    borderWidth: 1.5,
+    borderColor: THEME.colors.border,
     position: 'relative',
     overflow: 'hidden',
+    ...THEME.shadows.sm,
   },
   optionCardSelected: {
-    backgroundColor: '#151C28',
-    borderColor: '#00FF87',
-    shadowColor: '#00FF87',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 4,
+    backgroundColor: THEME.colors.primaryLight,
+    borderColor: THEME.colors.primary,
+    ...THEME.shadows.md,
   },
   selectedGlowBar: {
     position: 'absolute',
@@ -937,172 +950,153 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     width: 4,
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
   },
   optionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: THEME.spacing.md,
   },
   optionIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+    width: 42,
+    height: 42,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   optionIconBoxSelected: {
-    backgroundColor: 'rgba(0, 255, 135, 0.15)',
-    borderColor: 'rgba(0, 255, 135, 0.4)',
+    backgroundColor: THEME.colors.bgSurface,
+    borderColor: THEME.colors.primary,
   },
   optionIcon: {
-    fontSize: 19,
+    fontSize: 18,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
   },
   optionTextContainer: {
     flex: 1,
   },
   optionDescText: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 14,
     fontWeight: '600',
     lineHeight: 20,
   },
   optionDescTextSelected: {
-    color: '#FFFFFF',
+    color: THEME.colors.primaryDark,
     fontWeight: '700',
   },
   radioIndicator: {
     width: 24,
     height: 24,
     borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
+    borderWidth: 2,
+    borderColor: THEME.colors.borderHover,
+    backgroundColor: THEME.colors.bgSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   radioIndicatorSelected: {
-    borderColor: '#00FF87',
-    backgroundColor: '#00FF87',
+    borderColor: THEME.colors.primary,
+    backgroundColor: THEME.colors.primary,
   },
   radioCheckIcon: {
-    color: '#06080D',
+    color: THEME.colors.textOnPrimary,
     fontSize: 13,
     fontWeight: '900',
   },
-  radioInnerUnselected: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'transparent',
-  },
   fixedBottomBar: {
-    backgroundColor: '#07090E',
+    backgroundColor: THEME.colors.bgSurface,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.07)',
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 8,
-    gap: 8,
+    borderTopColor: THEME.colors.border,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingTop: THEME.spacing.md,
+    paddingBottom: THEME.spacing.lg,
     zIndex: 20,
   },
   bottomActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: THEME.spacing.md,
   },
   prevBtn: {
-    width: 96,
+    minWidth: 102,
     height: 52,
-    borderRadius: 26,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.cardElevated,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: THEME.colors.border,
+    paddingHorizontal: THEME.spacing.md,
   },
   prevBtnText: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 14,
     fontWeight: '700',
   },
   nextCtaBtn: {
     flex: 1,
     height: 52,
-    borderRadius: 26,
-    backgroundColor: '#00FF87',
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#00FF87',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 16,
-    elevation: 6,
+    ...THEME.shadows.md,
   },
   nextCtaBtnText: {
-    color: '#06080D',
-    fontSize: 14.5,
-    fontWeight: '900',
+    color: THEME.colors.textOnPrimary,
+    fontSize: 14,
+    fontWeight: '800',
     letterSpacing: 0.5,
-  },
-  homeIndicatorWrapper: {
-    alignItems: 'center',
-    paddingTop: 4,
-    paddingBottom: 2,
-  },
-  homeIndicator: {
-    width: 130,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
 
   // Estilos de la vista de Resultados
   resultScroll: {
-    paddingHorizontal: 16,
-    paddingVertical: 18,
-    gap: 14,
-    paddingBottom: 40,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingVertical: THEME.spacing.xl,
+    gap: THEME.spacing.lg,
+    paddingBottom: THEME.spacing.xxl + 12,
   },
   resultHeader: {
     alignItems: 'center',
-    gap: 4,
+    gap: THEME.spacing.xs,
   },
   resultBadgeWrap: {
-    backgroundColor: 'rgba(0, 255, 135, 0.12)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.3)',
-    marginBottom: 4,
+    backgroundColor: THEME.colors.primaryLight,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: 5,
+    borderRadius: THEME.radius.pill,
+    marginBottom: THEME.spacing.xs,
   },
   resultBadgeText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    color: THEME.colors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   resultTitle: {
-    color: '#F1FFEF',
-    fontSize: 24,
-    fontWeight: '900',
+    color: THEME.colors.textPrimary,
+    fontSize: 25,
+    fontWeight: '800',
     textAlign: 'center',
   },
   resultSub: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 12,
+    color: THEME.colors.textSecondary,
+    fontSize: 13,
     textAlign: 'center',
   },
   scoreCard: {
-    backgroundColor: THEME.colors.surfaceContainer,
-    borderRadius: 14,
-    padding: 16,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
+    padding: THEME.spacing.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 12,
+    borderColor: THEME.colors.border,
+    gap: THEME.spacing.md,
+    ...THEME.shadows.md,
   },
   scoreTop: {
     flexDirection: 'row',
@@ -1110,132 +1104,162 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   scoreLabel: {
-    color: THEME.colors.outline,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    color: THEME.colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
   },
   scoreNum: {
-    color: '#F1FFEF',
-    fontSize: 34,
+    color: THEME.colors.textPrimary,
+    fontSize: 36,
     fontWeight: '900',
-    lineHeight: 38,
+    lineHeight: 40,
   },
   scoreTotal: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 16,
+    fontWeight: '800',
   },
   scoreScoreText: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 11,
+    color: THEME.colors.textSecondary,
+    fontSize: 12,
     fontWeight: '600',
   },
   levelBadge: {
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    backgroundColor: THEME.colors.primaryLight,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: 8,
+    borderRadius: THEME.radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.35)',
+    borderColor: THEME.colors.primary,
   },
   levelBadgeText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.6,
+    color: THEME.colors.primary,
+    fontSize: 12,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
   futStatsGrid: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    backgroundColor: THEME.colors.surfaceLow,
-    padding: 10,
-    borderRadius: 8,
+    backgroundColor: THEME.colors.cardElevated,
+    padding: THEME.spacing.md,
+    borderRadius: THEME.radius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderLight,
   },
   futStatCol: {
     alignItems: 'center',
+    gap: 2,
   },
   futStatLabel: {
-    color: THEME.colors.outline,
-    fontSize: 10,
-    fontWeight: '800',
+    color: THEME.colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
   },
   futStatVal: {
-    color: '#F1FFEF',
-    fontSize: 16,
-    fontWeight: '900',
+    color: THEME.colors.textPrimary,
+    fontSize: 17,
+    fontWeight: '800',
   },
   categoriesWrap: {
-    gap: 8,
+    gap: THEME.spacing.sm,
   },
   categoryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: THEME.spacing.sm,
   },
   catName: {
-    width: 100,
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 9.5,
+    width: 106,
+    color: THEME.colors.textSecondary,
+    fontSize: 11,
     fontWeight: '700',
   },
   catTrack: {
     flex: 1,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: THEME.colors.surfaceLowest,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: THEME.colors.borderLight,
     overflow: 'hidden',
   },
   catFill: {
     height: '100%',
-    borderRadius: 3,
-    backgroundColor: THEME.colors.neonPitch,
+    borderRadius: 4,
+    backgroundColor: THEME.colors.primary,
   },
   catVal: {
-    width: 24,
+    width: 28,
     textAlign: 'right',
-    color: '#F1FFEF',
-    fontSize: 11,
+    color: THEME.colors.textPrimary,
+    fontSize: 12,
     fontWeight: '800',
   },
   analysisBox: {
-    backgroundColor: THEME.colors.surfaceLow,
-    padding: 10,
-    borderRadius: 8,
-    gap: 4,
+    backgroundColor: THEME.colors.cardElevated,
+    padding: THEME.spacing.md,
+    borderRadius: THEME.radius.md,
+    gap: 6,
   },
   analysisText: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 11.5,
-    lineHeight: 16,
+    color: THEME.colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  analysisStrong: {
+    fontWeight: '700',
+    color: THEME.colors.primary,
+  },
+  analysisImprove: {
+    fontWeight: '700',
+    color: THEME.colors.goldDark,
   },
   infoBox: {
-    backgroundColor: 'rgba(255, 255, 255, 0.04)',
-    padding: 12,
-    borderRadius: 8,
+    backgroundColor: THEME.colors.bgSurface,
+    padding: THEME.spacing.md,
+    borderRadius: THEME.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: THEME.colors.border,
   },
   infoBoxText: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 11.5,
-    lineHeight: 17,
+    color: THEME.colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  infoBoxStrong: {
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
   },
   startPlayingBtn: {
-    height: 50,
-    borderRadius: 999,
-    backgroundColor: THEME.colors.neonPitch,
+    height: 54,
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 5,
+    ...THEME.shadows.md,
   },
   startPlayingText: {
-    color: THEME.colors.surfaceLowest,
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.6,
+    color: THEME.colors.textOnPrimary,
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.5,
+  },
+  helpSheetBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: THEME.colors.textSecondary,
+    marginBottom: THEME.spacing.lg,
+  },
+  helpSheetBtn: {
+    height: 48,
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  helpSheetBtnText: {
+    color: THEME.colors.textOnPrimary,
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

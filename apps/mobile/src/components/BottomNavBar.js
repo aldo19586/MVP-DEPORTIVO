@@ -1,24 +1,118 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { THEME } from '../theme';
+
+const TAB_ALIASES = {
+  SALAS: 'INICIO',
+  MIS_PARTIDOS: 'PARTIDOS',
+};
+
+function NavIcon({ tabKey, active }) {
+  const color = active ? THEME.colors.primary : THEME.colors.textSecondary;
+
+  if (tabKey === 'INICIO') {
+    return (
+      <View style={styles.iconBox}>
+        {/* Casa minimalista */}
+        <View
+          style={[
+            styles.homeRoof,
+            { borderBottomColor: color },
+          ]}
+        />
+        <View
+          style={[
+            styles.homeBody,
+            active
+              ? { backgroundColor: color, borderColor: color }
+              : { borderColor: color, backgroundColor: 'transparent' },
+          ]}
+        >
+          {active && <View style={styles.homeDoor} />}
+        </View>
+      </View>
+    );
+  }
+
+  if (tabKey === 'EXPLORAR') {
+    return (
+      <View style={styles.iconBox}>
+        {/* Brújula */}
+        <View
+          style={[
+            styles.compassOuter,
+            { borderColor: color },
+            active && { backgroundColor: THEME.colors.primaryLight },
+          ]}
+        >
+          <View style={[styles.compassNeedle, { backgroundColor: color }]} />
+        </View>
+      </View>
+    );
+  }
+
+  if (tabKey === 'PARTIDOS') {
+    return (
+      <View style={styles.iconBox}>
+        {/* Calendario / Partidos */}
+        <View
+          style={[
+            styles.calOuter,
+            { borderColor: color },
+            active && { backgroundColor: THEME.colors.primaryLight },
+          ]}
+        >
+          <View style={[styles.calTopBar, { backgroundColor: color }]} />
+          <View style={styles.calDotsRow}>
+            <View style={[styles.calDot, { backgroundColor: color }]} />
+            <View style={[styles.calDot, { backgroundColor: color }]} />
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // PERFIL
+  return (
+    <View style={styles.iconBox}>
+      <View
+        style={[
+          styles.profileHead,
+          { borderColor: color },
+          active && { backgroundColor: color },
+        ]}
+      />
+      <View
+        style={[
+          styles.profileShoulders,
+          { borderColor: color },
+          active && { backgroundColor: color },
+        ]}
+      />
+    </View>
+  );
+}
 
 export default function BottomNavBar({ activeTab, onSelectTab, openRoomsCount = 0 }) {
   const handleTabPress = (tabKey) => {
     try {
       Haptics.selectionAsync();
-    } catch (e) {
-      // Omitir si no está disponible
-    }
-    onSelectTab(tabKey);
+    } catch (e) {}
+    if (onSelectTab) onSelectTab(tabKey);
   };
 
-  const normalizedActiveTab = activeTab === 'MIS_PARTIDOS' ? 'SALAS' : activeTab;
+  const normalizedActiveTab = TAB_ALIASES[activeTab] || activeTab || 'INICIO';
 
   const tabs = [
-    { key: 'SALAS', label: 'SALAS', icon: '⚽', badge: openRoomsCount > 0 ? openRoomsCount : null },
-    { key: 'RANKING', label: 'RANKING', icon: '🏆' },
-    { key: 'PERFIL', label: 'PERFIL', icon: '🛡️' },
+    { key: 'INICIO', label: 'Inicio' },
+    { key: 'EXPLORAR', label: 'Explorar' },
+    {
+      key: 'PARTIDOS',
+      label: 'Partidos',
+      badge: openRoomsCount > 0 ? openRoomsCount : null,
+    },
+    { key: 'PERFIL', label: 'Perfil' },
   ];
 
   return (
@@ -28,31 +122,28 @@ export default function BottomNavBar({ activeTab, onSelectTab, openRoomsCount = 
         return (
           <TouchableOpacity
             key={tab.key}
-            style={[styles.tabButton, isActive && styles.activeTabButton]}
+            style={styles.tabButton}
             onPress={() => handleTabPress(tab.key)}
-            activeOpacity={0.75}
+            activeOpacity={0.7}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityRole="tab"
             accessibilityState={{ selected: isActive }}
             accessibilityLabel={tab.label}
           >
             <View style={styles.iconWrapper}>
-              <Text style={[styles.tabIcon, isActive && styles.activeTabIcon]}>
-                {tab.icon}
-              </Text>
-              {tab.badge && (
+              <NavIcon tabKey={tab.key} active={isActive} />
+              {tab.badge ? (
                 <View style={styles.badge}>
                   <Text style={styles.badgeText}>{tab.badge}</Text>
                 </View>
-              )}
+              ) : null}
             </View>
             <Text
               style={[styles.tabLabel, isActive && styles.activeTabLabel]}
               numberOfLines={1}
-              adjustsFontSizeToFit
             >
               {tab.label}
             </Text>
-            {isActive && <View style={styles.activeIndicator} />}
           </TouchableOpacity>
         );
       })}
@@ -63,111 +154,147 @@ export default function BottomNavBar({ activeTab, onSelectTab, openRoomsCount = 
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    height: 68,
-    backgroundColor: THEME.colors.surfaceLow,
+    minHeight: Platform.OS === 'ios' ? 66 : 64,
+    backgroundColor: THEME.colors.tabBarBg,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
-    paddingBottom: 8,
-    paddingTop: 6,
+    borderTopColor: THEME.colors.border,
+    paddingTop: THEME.spacing.xs,
+    paddingBottom: Platform.OS === 'ios' ? THEME.spacing.sm : THEME.spacing.xs,
+    paddingHorizontal: THEME.spacing.sm,
     alignItems: 'center',
     justifyContent: 'space-around',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    elevation: 10,
+    ...THEME.shadows.sm,
   },
   tabButton: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
-    position: 'relative',
     minHeight: 48,
+    minWidth: 48,
+    paddingVertical: THEME.spacing.xs,
   },
-  activeTabButton: {},
   iconWrapper: {
     position: 'relative',
-    height: 26,
+    width: 28,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  targetIconOuter: {
+  iconBox: {
     width: 22,
     height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: THEME.colors.onSurfaceVariant,
     alignItems: 'center',
     justifyContent: 'center',
-    opacity: 0.7,
   },
-  targetIconOuterActive: {
-    borderColor: THEME.colors.neonPitch,
-    opacity: 1,
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.7,
-    shadowRadius: 6,
+  // Inicio (Casa)
+  homeRoof: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 10,
+    borderRightWidth: 10,
+    borderBottomWidth: 8,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
   },
-  targetIconInner: {
+  homeBody: {
+    width: 15,
+    height: 11,
+    borderWidth: 1.8,
+    borderTopWidth: 0,
+    borderBottomLeftRadius: 2.5,
+    borderBottomRightRadius: 2.5,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  homeDoor: {
+    width: 4,
+    height: 5,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 1,
+    borderTopRightRadius: 1,
+  },
+  // Explorar (Brújula)
+  compassOuter: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compassNeedle: {
+    width: 7,
+    height: 7,
+    borderRadius: 1.5,
+    transform: [{ rotate: '45deg' }],
+  },
+  // Partidos (Calendario)
+  calOuter: {
+    width: 19,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1.8,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 3,
+  },
+  calTopBar: {
+    width: '100%',
+    height: 5,
+  },
+  calDotsRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  calDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+  },
+  // Perfil
+  profileHead: {
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: THEME.colors.onSurfaceVariant,
+    borderWidth: 1.8,
+    marginBottom: 2,
   },
-  targetIconInnerActive: {
-    backgroundColor: THEME.colors.neonPitch,
-  },
-  tabIcon: {
-    fontSize: 19,
-    opacity: 0.65,
-    color: THEME.colors.onSurfaceVariant,
-  },
-  activeTabIcon: {
-    opacity: 1,
-    color: THEME.colors.neonPitch,
-    transform: [{ scale: 1.12 }],
+  profileShoulders: {
+    width: 15,
+    height: 8,
+    borderTopLeftRadius: 7.5,
+    borderTopRightRadius: 7.5,
+    borderWidth: 1.8,
+    borderBottomWidth: 0,
   },
   tabLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: THEME.colors.onSurfaceVariant,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    fontWeight: '500',
+    color: THEME.colors.textSecondary,
     marginTop: 2,
   },
   activeTabLabel: {
-    color: THEME.colors.neonPitch,
-    fontWeight: '800',
-  },
-  activeIndicator: {
-    position: 'absolute',
-    bottom: -3,
-    width: 20,
-    height: 2.5,
-    borderRadius: 2,
-    backgroundColor: THEME.colors.neonPitch,
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.85,
-    shadowRadius: 6,
-    elevation: 4,
+    color: THEME.colors.primary,
+    fontWeight: '700',
   },
   badge: {
     position: 'absolute',
     top: -4,
-    right: -12,
-    backgroundColor: THEME.colors.neonPitch,
-    borderRadius: 8,
+    right: -8,
+    backgroundColor: THEME.colors.accent,
+    borderRadius: THEME.radius.pill,
     minWidth: 16,
     height: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 3,
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: THEME.colors.bgSurface,
   },
   badgeText: {
-    color: '#00210B',
-    fontSize: 9,
-    fontWeight: '900',
+    color: THEME.colors.accentText,
+    fontSize: 10,
+    fontWeight: '800',
   },
 });

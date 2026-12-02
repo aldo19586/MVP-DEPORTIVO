@@ -43,6 +43,7 @@ export const api = {
   emailRegister: data => post('/auth/register', data, true),
   checkName: name => request(`/auth/check-name/${id(name)}`, { publicAccess: true }),
   getUser: userId => request(`/user/${id(userId)}`),
+  updateProfile: (userId, data) => put(`/user/${id(userId)}`, data),
   getUserMatches: userId => request(`/user/${id(userId)}/matches`),
   getSports: () => request('/sports', { publicAccess: true }),
   getDistricts: (text = '') => request(`/districts${query({ query: text })}`, { publicAccess: true }),

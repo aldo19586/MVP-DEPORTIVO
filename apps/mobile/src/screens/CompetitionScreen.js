@@ -6,6 +6,7 @@ import {
   Pressable,
   TouchableOpacity,
   ScrollView,
+  RefreshControl,
   StyleSheet,
   ActivityIndicator,
   Alert,
@@ -21,8 +22,46 @@ import { api } from '../services/api';
 import { socketService } from '../services/socket';
 import { THEME } from '../theme';
 import CompetitionChat from './CompetitionChat';
+import Toast from '../components/Toast';
+import BottomSheet from '../components/BottomSheet';
+import CompetitionListView from '../components/CompetitionListView';
 
 const formats = ['5v5', '6v6', '7v7', '9v9', '11v11'];
+const SPORT_MODALITIES = [
+  { id: '5v5', badge: '5', title: 'Fútbol 5', players: '10 jugadores', icon: '⚽' },
+  { id: '6v6', badge: '6', title: 'Fútbol 6', players: '12 jugadores', icon: '⚽' },
+  { id: '7v7', badge: '7', title: 'Fútbol 7', players: '14 jugadores', icon: '⚽' },
+  { id: '9v9', badge: '9', title: 'Fútbol 9', players: '18 jugadores', icon: '🏟️' },
+  { id: '11v11', badge: '11', title: 'Fútbol 11', players: '22 jugadores', icon: '🏟️' },
+];
+const SORT_OPTIONS = [
+  { id: 'upcoming', label: 'Próximas (fecha)' },
+  { id: 'slots', label: 'Más cupos disponibles' },
+  { id: 'name', label: 'Nombre (A–Z)' },
+];
+const LEVEL_OPTIONS = [
+  { id: 'all', label: 'Todos los niveles', desc: 'Mostrar cualquier categoría OVR' },
+  { id: 'beginner', label: 'Recreativo (< 65 OVR)', desc: 'Ideal para empezar o jugar relajado' },
+  { id: 'intermediate', label: 'Intermedio (65–78 OVR)', desc: 'Ritmo parejo y competitivo' },
+  { id: 'competitive', label: 'Competitivo (78+ OVR)', desc: 'Alta exigencia Glicko-2' },
+];
+
+const getFormattedHeaderDate = () => {
+  try {
+    const raw = new Date().toLocaleDateString('es-PE', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    });
+    const parts = raw.split(',');
+    if (parts.length >= 2) {
+      return `${parts[0].trim().toUpperCase()} · ${parts.slice(1).join(',').trim().toUpperCase()}`;
+    }
+    return raw.toUpperCase();
+  } catch (e) {
+    return 'HOY · MATCHSPORT';
+  }
+};
 const requestId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 const dateLabel = value =>
   new Date(value).toLocaleString('es-PE', {
@@ -73,8 +112,16 @@ function Field({ label, ...props }) {
 }
 
 export default function CompetitionScreen({
+  tabMode = 'INICIO', // 'INICIO' | 'EXPLORAR' | 'PARTIDOS'
   user,
   mine = false,
+  currentDistrict = null,
+  currentRadius = 8,
+  onOpenNotifications = null,
+  onOpenLeaderboard = null,
+  onOpenLocationSettings = null,
+  onOpenJoinCode = null,
+  onNavigateToExplore = null,
   onUserUpdated = null,
   initialCompetitionId = null,
   initialCode = null,
@@ -180,13 +227,19 @@ export default function CompetitionScreen({
   const [match, setMatch] = useState(null);
   const [manageRoles, setManageRoles] = useState(false);
 
-  // Buscador y filtros tácticos Obsidian Pitch
+  // Buscador, filtros y estado UI Light Mode
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [filterFormat, setFilterFormat] = useState('all');
-  const [filterStatusMode, setFilterStatusMode] = useState('all'); // 'all' | 'open' | 'today'
+  const [filterStatusMode, setFilterStatusMode] = useState('all'); // 'all' | 'open' | 'today' | 'nearby'
   const [filterDistrict, setFilterDistrict] = useState(null);
+  const [filterLevel, setFilterLevel] = useState('all'); // 'all' | 'beginner' | 'intermediate' | 'competitive'
+  const [sortBy, setSortBy] = useState('upcoming'); // 'upcoming' | 'slots' | 'name'
   const [filterMine, setFilterMine] = useState(mine);
+  const [refreshing, setRefreshing] = useState(false);
+  const [sortSheetVisible, setSortSheetVisible] = useState(false);
+  const [levelSheetVisible, setLevelSheetVisible] = useState(false);
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
 
   // Reporte de resultados / disputa
   const [scoreA, setScoreA] = useState('');
@@ -509,8 +562,30 @@ export default function CompetitionScreen({
     if (value) setWhen(value);
   };
 
-  // Filtrado en memoria por búsqueda, formato y estado
-  const visibleList = list.filter(item => {
+  const handlePullRefresh = async () => {
+    try {
+      Haptics.selectionAsync();
+    } catch (e) {}
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      if (mounted.current) setRefreshing(false);
+    }
+  };
+
+  const activeDistrictLabel = (
+    filterDistrict?.label ||
+    currentDistrict ||
+    user?.searchingDistrict ||
+    user?.district ||
+    'SURCO, LIMA'
+  )
+    .split(',')[0]
+    .trim();
+
+  // Filtrado en memoria por búsqueda, formato, estado, cercanía y nivel
+  const filteredList = list.filter(item => {
     if (filterFormat && filterFormat !== 'all' && item.formatId !== filterFormat) {
       return false;
     }
@@ -522,6 +597,17 @@ export default function CompetitionScreen({
       const todayDay = new Date().toDateString();
       if (itemDay !== todayDay) return false;
     }
+    if (filterStatusMode === 'nearby') {
+      const dName = (item.district || item.venue?.address || '').toLowerCase();
+      const target = activeDistrictLabel.toLowerCase();
+      if (target && !dName.includes(target)) return false;
+    }
+    if (filterLevel !== 'all') {
+      const avgOvr = Number(item.averageOvr || item.avgOvr || user?.ovr || 70);
+      if (filterLevel === 'beginner' && avgOvr >= 65) return false;
+      if (filterLevel === 'intermediate' && (avgOvr < 65 || avgOvr > 78)) return false;
+      if (filterLevel === 'competitive' && avgOvr <= 78) return false;
+    }
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       const vName = (item.venue?.name || '').toLowerCase();
@@ -532,6 +618,26 @@ export default function CompetitionScreen({
       }
     }
     return true;
+  });
+
+  const visibleList = [...filteredList].sort((a, b) => {
+    if (sortBy === 'name') {
+      return (a.venue?.name || '').localeCompare(b.venue?.name || '');
+    }
+    if (sortBy === 'slots') {
+      const slotsA = Math.max(
+        0,
+        (a.totalSlots ?? (a.playersPerTeam || 5) * 2) -
+          (a.currentPlayers ?? ((a.teamA?.length || 0) + (a.teamB?.length || 0)))
+      );
+      const slotsB = Math.max(
+        0,
+        (b.totalSlots ?? (b.playersPerTeam || 5) * 2) -
+          (b.currentPlayers ?? ((b.teamA?.length || 0) + (b.teamB?.length || 0)))
+      );
+      return slotsB - slotsA;
+    }
+    return new Date(a.scheduledAt || 0).getTime() - new Date(b.scheduledAt || 0).getTime();
   });
 
   const openCount = list.filter(c => c.status === 'OPEN').length;
@@ -550,6 +656,16 @@ export default function CompetitionScreen({
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          page === 'list' ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handlePullRefresh}
+              tintColor={THEME.colors.primary}
+              colors={[THEME.colors.primary]}
+            />
+          ) : undefined
+        }
       >
         {/* Encabezado contextual / Botón Volver en sub-páginas */}
         {page !== 'list' && (
@@ -603,553 +719,68 @@ export default function CompetitionScreen({
             (Stitch: matchsport_tab_2_salas_lobbies_convocatorias)
             ======================================================== */}
         {page === 'list' && (
-          <>
-            {/* 1. HUD Header & Interruptor de Disponibilidad (Encendido / Apagado) */}
-            <View style={styles.hudHeaderSection}>
-              <View style={styles.hudTitleRow}>
-                <View style={styles.hudTitleLeft}>
-                  <View style={styles.neonPulseDot} />
-                  <Text style={styles.hudMainTitle}>SALAS DE JUEGO</Text>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.regionPill}
-                  onPress={() => {
-                    setDistrictQuery('');
-                    setPage('filter');
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.regionPillIcon}>🛰️</Text>
-                  <Text style={styles.regionPillText} numberOfLines={1}>
-                    {filterDistrict ? filterDistrict.label.split(',')[0].toUpperCase() : (user?.district || 'LIMA METROPOLITANA').toUpperCase()}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Botón / Interruptor de Estado Disponible (Encendido / Apagado) */}
-              {(() => {
-                const mmStatus = user?.matchmakingStatus || 'IDLE';
-                const isOn = mmStatus === 'SEARCHING';
-                const isInRoom = mmStatus === 'IN_ROOM';
-                return (
-                  <TouchableOpacity
-                    accessibilityRole="switch"
-                    accessibilityState={{ checked: isOn }}
-                    accessibilityLabel={
-                      isInRoom
-                        ? 'En sala asignada, tocar para ir a mi sala'
-                        : isOn
-                        ? 'Estado disponible encendido, tocar para apagar'
-                        : 'Estado disponible apagado, tocar para encender'
-                    }
-                    style={[
-                      styles.availabilitySwitchCard,
-                      isOn && styles.availabilitySwitchCardOn,
-                      isInRoom && styles.availabilitySwitchCardInRoom
-                    ]}
-                    onPress={handleToggleAvailability}
-                    disabled={availabilityLoading || busy}
-                    activeOpacity={0.85}
-                  >
-                    <View style={styles.availabilityLeftCol}>
-                      <View style={styles.availabilityTitleRow}>
-                        <View
-                          style={[
-                            styles.availabilityStatusDot,
-                            isOn && styles.availabilityStatusDotOn,
-                            isInRoom && styles.availabilityStatusDotInRoom
-                          ]}
-                        />
-                        <Text style={styles.availabilityTitleText}>
-                          {isInRoom
-                            ? 'EN SALA ASIGNADA'
-                            : isOn
-                            ? 'DISPONIBLE PARA JUGAR: ENCENDIDO'
-                            : 'DISPONIBLE PARA JUGAR: APAGADO'}
-                        </Text>
-                      </View>
-                      <Text style={styles.availabilitySubText} numberOfLines={1}>
-                        {isInRoom
-                          ? 'Tienes una convocatoria activa · Toca para entrar a tu sala'
-                          : isOn
-                          ? `Modalidad ${(user?.searchingFormat || '7v7').toUpperCase()} · ${(user?.searchingDistrict || user?.district || 'Tu zona').split(',')[0]}`
-                          : 'Toca el botón para encender tu estado disponible'}
-                      </Text>
-                    </View>
-
-                    <View
-                      style={[
-                        styles.powerTogglePill,
-                        isOn && styles.powerTogglePillOn,
-                        isInRoom && styles.powerTogglePillInRoom
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.powerToggleKnob,
-                          isOn && styles.powerToggleKnobOn,
-                          isInRoom && styles.powerToggleKnobInRoom
-                        ]}
-                      />
-                      <Text
-                        style={[
-                          styles.powerToggleText,
-                          isOn && styles.powerToggleTextOn,
-                          isInRoom && styles.powerToggleTextInRoom
-                        ]}
-                      >
-                        {availabilityLoading ? '...' : isInRoom ? 'IR ➔' : isOn ? 'ON' : 'OFF'}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })()}
-
-              {/* Sub-tabs: Todas las Salas vs Mis Convocatorias */}
-              <View style={styles.salasTabRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.salasTabBtn, !filterMine && styles.salasTabBtnActive]}
-                  onPress={() => {
-                    try { Haptics.selectionAsync(); } catch (e) {}
-                    setFilterMine(false);
-                  }}
-                >
-                  <Text style={[styles.salasTabText, !filterMine && styles.salasTabTextActive]}>
-                    TODAS LAS SALAS
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.salasTabBtn, filterMine && styles.salasTabBtnActive]}
-                  onPress={() => {
-                    try { Haptics.selectionAsync(); } catch (e) {}
-                    setFilterMine(true);
-                  }}
-                >
-                  <Text style={[styles.salasTabText, filterMine && styles.salasTabTextActive]}>
-                    MIS CONVOCATORIAS
-                  </Text>
-                </Pressable>
-              </View>
-
-              {/* Quick Action Launchpad: 8-col Crear Sala + 4-col Pin/Código */}
-              <View style={styles.launchpadRow}>
-                <TouchableOpacity
-                  style={styles.createLobbyHeroBtn}
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch (e) {}
-                    if (requireTestAlert('crear una convocatoria oficial')) return;
-                    setError('');
-                    setEditing(false);
-                    setDistrict(null);
-                    setPage('create');
-                  }}
-                >
-                  <Text style={styles.createLobbyPlusIcon}>⊕</Text>
-                  <Text style={styles.createLobbyHeroText}>CREAR SALA</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.pinCodeQuickBtn}
-                  activeOpacity={0.85}
-                  onPress={() => {
-                    try { Haptics.selectionAsync(); } catch (e) {}
-                    setPage('code');
-                  }}
-                >
-                  <Text style={styles.pinCodeKeyIcon}>🔑</Text>
-                  <Text style={styles.pinCodeQuickText}>CÓDIGO</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* 2. Telemetry Live Ticker Strip */}
-            <View style={styles.telemetryTicker}>
-              <View style={styles.telemetryTickerLeft}>
-                <Text style={styles.telemetryRadarIcon}>◎</Text>
-                <Text style={styles.telemetryTickerText} numberOfLines={1}>
-                  <Text style={styles.telemetryBold}>{list.length} Salas</Text> registradas •{' '}
-                  <Text style={styles.telemetryNeon}>{openCount} abiertas</Text> •{' '}
-                  {inProgressCount > 0 ? `${inProgressCount} en juego` : 'Glicko-2 Operativo'}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={refresh} disabled={loading} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Text style={styles.telemetryRefreshIcon}>↻</Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* 3. Tactical Search & Filter Pills Carousel */}
-            <View style={styles.searchAndFilterBlock}>
-              <View style={styles.searchFieldBox}>
-                <Text style={styles.searchFieldIcon}>🔍</Text>
-                <TextInput
-                  style={styles.searchFieldInput}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  placeholder="Buscar cancha, distrito o código de sala..."
-                  placeholderTextColor={THEME.colors.outline}
-                />
-                {searchQuery.length > 0 ? (
-                  <TouchableOpacity onPress={() => setSearchQuery('')} style={styles.clearSearchIconBtn}>
-                    <Text style={styles.clearSearchIconText}>✕</Text>
-                  </TouchableOpacity>
-                ) : null}
-                <TouchableOpacity
-                  style={[styles.tuneInlineBtn, (showFilters || filterDistrict) && styles.tuneInlineBtnActive]}
-                  onPress={() => setShowFilters(v => !v)}
-                >
-                  <Text style={styles.tuneInlineIcon}>⚙️</Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Filter Pills Carousel */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterPillsCarousel}
-              >
-                <TouchableOpacity
-                  style={[
-                    styles.filterPill,
-                    filterStatusMode === 'all' && filterFormat === 'all' && styles.filterPillActive
-                  ]}
-                  onPress={() => {
-                    setFilterStatusMode('all');
-                    setFilterFormat('all');
-                  }}
-                >
-                  <View style={[
-                    styles.filterPillDot,
-                    filterStatusMode === 'all' && filterFormat === 'all' && styles.filterPillDotActive
-                  ]} />
-                  <Text style={[
-                    styles.filterPillText,
-                    filterStatusMode === 'all' && filterFormat === 'all' && styles.filterPillTextActive
-                  ]}>
-                    Todas ({list.length})
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.filterPill, filterStatusMode === 'open' && styles.filterPillActive]}
-                  onPress={() => setFilterStatusMode(prev => (prev === 'open' ? 'all' : 'open'))}
-                >
-                  <Text style={styles.filterPillEmoji}>⚡</Text>
-                  <Text style={[styles.filterPillText, filterStatusMode === 'open' && styles.filterPillTextActive]}>
-                    Abiertas ({openCount})
-                  </Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[styles.filterPill, filterStatusMode === 'today' && styles.filterPillActive]}
-                  onPress={() => setFilterStatusMode(prev => (prev === 'today' ? 'all' : 'today'))}
-                >
-                  <Text style={styles.filterPillEmoji}>📅</Text>
-                  <Text style={[styles.filterPillText, filterStatusMode === 'today' && styles.filterPillTextActive]}>
-                    Hoy
-                  </Text>
-                </TouchableOpacity>
-
-                {formats.map(f => {
-                  const activeFmt = filterFormat === f;
-                  return (
-                    <TouchableOpacity
-                      key={f}
-                      style={[styles.filterPill, activeFmt && styles.filterPillActive]}
-                      onPress={() => setFilterFormat(prev => (prev === f ? 'all' : f))}
-                    >
-                      <Text style={styles.filterPillEmoji}>⚽</Text>
-                      <Text style={[styles.filterPillText, activeFmt && styles.filterPillTextActive]}>
-                        Fútbol {f.split('v')[0]}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              {/* Panel desplegable de filtro por distrito nacional */}
-              {showFilters && (
-                <View style={styles.filtersPanel}>
-                  <View style={styles.filterDistrictRow}>
-                    <Text style={styles.filterSectionTitle}>
-                      DISTRITO: {filterDistrict ? filterDistrict.label.toUpperCase() : 'TODO EL PERÚ'}
-                    </Text>
-                    <View style={styles.row}>
-                      <TouchableOpacity
-                        style={styles.districtSelectMiniBtn}
-                        onPress={() => {
-                          setDistrictQuery('');
-                          setPage('filter');
-                        }}
-                      >
-                        <Text style={styles.districtSelectMiniText}>📍 Elegir Distrito</Text>
-                      </TouchableOpacity>
-                      {filterDistrict && (
-                        <TouchableOpacity
-                          style={styles.districtClearMiniBtn}
-                          onPress={() => setFilterDistrict(null)}
-                        >
-                          <Text style={styles.districtClearMiniText}>Ver Todo ✕</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                </View>
-              )}
-            </View>
-
-            {/* 4. Estado de Carga, Vacío o Lista Táctica de Convocatorias */}
-            {loading ? (
-              <View style={styles.centerBox}>
-                <ActivityIndicator size="large" color={THEME.colors.neonPitch} />
-                <Text style={styles.loadingText}>
-                  {filterMine
-                    ? 'Cargando tus convocatorias e inscripciones...'
-                    : 'Sincronizando salas de juego activas...'}
-                </Text>
-              </View>
-            ) : visibleList.length === 0 && !error ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyIcon}>{filterMine ? '🏟️' : '⚽'}</Text>
-                <Text style={styles.emptyTitle}>
-                  {filterMine
-                    ? 'Aún no tienes convocatorias activas'
-                    : 'No hay salas abiertas con estos filtros'}
-                </Text>
-                <Text style={styles.emptySubtitle}>
-                  {filterMine
-                    ? 'Cuando te unas a una sala o crees una convocatoria, aparecerá aquí para coordinar equipos, usar el chat y reportar goles.'
-                    : filterDistrict || filterFormat !== 'all' || searchQuery
-                    ? 'Prueba quitando los filtros activos o crea la primera sala en tu distrito.'
-                    : 'Sé el primero en abrir una sala táctica y comparte el código de 8 caracteres con tu escuadra.'}
-                </Text>
-                <View style={{ gap: 8, marginTop: 12, width: '100%' }}>
-                  <Button
-                    title="+ Crear Sala de Convocatoria"
-                    primaryStyle
-                    onPress={() => {
-                      if (requireTestAlert('crear una convocatoria oficial')) return;
-                      setError('');
-                      setEditing(false);
-                      setDistrict(null);
-                      setPage('create');
-                    }}
-                  />
-                  <Button
-                    title="🔑 Ingresar con Código de 8 Caracteres"
-                    secondary
-                    onPress={() => setPage('code')}
-                  />
-                  {(filterDistrict || filterFormat !== 'all' || filterStatusMode !== 'all' || searchQuery) && (
-                    <Button
-                      title="Limpiar todos los filtros"
-                      secondary
-                      onPress={() => {
-                        setFilterDistrict(null);
-                        setFilterFormat('all');
-                        setFilterStatusMode('all');
-                        setSearchQuery('');
-                      }}
-                    />
-                  )}
-                </View>
-              </View>
-            ) : (
-              <View style={styles.cardsColumn}>
-                {visibleList.map(value => {
-                  const isMember =
-                    (value.teamA || []).some(m => m.id === user.id) ||
-                    (value.teamB || []).some(m => m.id === user.id);
-                  const teamKey = isMember
-                    ? (value.teamA || []).some(m => m.id === user.id)
-                      ? 'teamA'
-                      : 'teamB'
-                    : null;
-                  const isCap = isMember && value.captains && value.captains[teamKey] === user.id;
-
-                  const playersCount =
-                    value.currentPlayers ??
-                    ((value.teamA?.length || 0) + (value.teamB?.length || 0));
-                  const totalSlots =
-                    value.totalSlots ?? ((value.playersPerTeam || 5) * 2);
-                  const slotsLeft = Math.max(0, totalSlots - playersCount);
-                  const isUrgentOneLeft = value.status === 'OPEN' && slotsLeft === 1;
-                  const fillPercentage = Math.min(100, Math.round((playersCount / Math.max(1, totalSlots)) * 100));
-
-                  let actionLabel = 'VER DETALLES ➔';
-                  let isPrimaryAction = false;
-                  let statusBadgeText = 'CONVOCANDO';
-                  let badgeStyle = styles.badgeOpen;
-                  let badgeTextStyle = styles.badgeOpenText;
-
-                  if (value.status === 'FINISHED') {
-                    statusBadgeText = 'FINALIZADO';
-                    badgeStyle = styles.badgeFinished;
-                    badgeTextStyle = styles.badgeFinishedText;
-                    actionLabel = `RESULTADO (${value.finalScore ? `${value.finalScore.teamA}-${value.finalScore.teamB}` : 'FINAL'}) ➔`;
-                  } else if (value.status === 'DISPUTED') {
-                    statusBadgeText = '⚖️ DISPUTA ARBITRAL';
-                    badgeStyle = styles.badgeDisputed;
-                    badgeTextStyle = styles.badgeDisputedText;
-                    actionLabel = 'REVISAR DISPUTA ➔';
-                    isPrimaryAction = true;
-                  } else if (value.status === 'RESULT_PENDING') {
-                    statusBadgeText = 'MARCADOR PENDIENTE';
-                    badgeStyle = styles.badgePending;
-                    badgeTextStyle = styles.badgePendingText;
-                    if (isCap && value.report?.reportedTeam !== teamKey) {
-                      actionLabel = '⚠️ VALIDAR MARCADOR ➔';
-                      isPrimaryAction = true;
-                    } else {
-                      actionLabel = 'VER MARCADOR ➔';
-                    }
-                  } else if (value.status === 'IN_PROGRESS') {
-                    statusBadgeText = '⚽ EN JUEGO';
-                    badgeStyle = styles.badgePlaying;
-                    badgeTextStyle = styles.badgePlayingText;
-                    if (isCap) {
-                      actionLabel = 'REPORTAR GOLES ➔';
-                      isPrimaryAction = true;
-                    } else {
-                      actionLabel = 'ENTRAR AL PARTIDO ➔';
-                      isPrimaryAction = true;
-                    }
-                  } else if (value.status === 'CANCELLED') {
-                    statusBadgeText = 'CANCELADA';
-                    badgeStyle = styles.badgeCancelled;
-                    badgeTextStyle = styles.badgeCancelledText;
-                    actionLabel = 'VER MOTIVO ➔';
-                  } else if (value.status === 'FULL') {
-                    statusBadgeText = 'CUPOS COMPLETOS';
-                    badgeStyle = styles.badgeFull;
-                    badgeTextStyle = styles.badgeFullText;
-                    if (isMember) {
-                      actionLabel = 'COORDINAR SALA ➔';
-                      isPrimaryAction = true;
-                    } else {
-                      actionLabel = 'SALA COMPLETA ➔';
-                    }
-                  } else {
-                    statusBadgeText = isUrgentOneLeft ? '🔥 URGENTE: FALTA 1' : `ABIERTA · ${playersCount}/${totalSlots}`;
-                    if (isUrgentOneLeft) {
-                      badgeStyle = styles.badgeUrgent;
-                      badgeTextStyle = styles.badgeUrgentText;
-                    }
-                    if (isMember) {
-                      actionLabel = `MI SALA (${slotsLeft > 0 ? `FALTAN ${slotsLeft}` : 'LISTA'}) ➔`;
-                      isPrimaryAction = true;
-                    } else {
-                      actionLabel = `UNIRSE (${slotsLeft} ${slotsLeft === 1 ? 'CUPO' : 'CUPOS'}) ➔`;
-                      isPrimaryAction = true;
-                    }
-                  }
-
-                  return (
-                    <Pressable
-                      accessibilityRole="button"
-                      key={value.id}
-                      onPress={() => open(value)}
-                      disabled={busy}
-                      style={[styles.lobbyCard, isUrgentOneLeft && styles.lobbyCardUrgent]}
-                    >
-                      {/* Barra lateral luminosa izquierda */}
-                      <View
-                        style={[
-                          styles.cardLeftAccent,
-                          isUrgentOneLeft && { backgroundColor: THEME.colors.coralError },
-                          value.status === 'FINISHED' && { backgroundColor: THEME.colors.outline }
-                        ]}
-                      />
-
-                      <View style={styles.lobbyCardInner}>
-                        {/* Fila 1: Formato + Estado + Fecha/Hora */}
-                        <View style={styles.cardHeaderBadgesRow}>
-                          <View style={styles.cardBadgesLeft}>
-                            <View style={styles.formatPill}>
-                              <Text style={styles.formatPillText}>
-                                FÚTBOL {value.formatId?.split('v')[0] || '5'}
-                              </Text>
-                            </View>
-
-                            <View style={[styles.statusBadge, badgeStyle]}>
-                              <Text style={[styles.statusBadgeText, badgeTextStyle]}>
-                                {statusBadgeText}
-                              </Text>
-                            </View>
-                          </View>
-
-                          <Text style={styles.codeTagSmall}>#{value.code}</Text>
-                        </View>
-
-                        {/* Fila 2: Nombre de Cancha y Distrito */}
-                        <View style={styles.venueInfoBlock}>
-                          <Text style={styles.venueHeading} numberOfLines={1}>
-                            {value.venue?.name || 'Cancha por definir'}
-                          </Text>
-                          <Text style={styles.venueLocationSub} numberOfLines={1}>
-                            🏟️ {value.district || value.venue?.address || 'Lima'} • ⏰ {dateLabel(value.scheduledAt)}
-                          </Text>
-                        </View>
-
-                        {/* Fila 3: Barra de Progreso de Cupos */}
-                        <View style={styles.slotsProgressBlock}>
-                          <View style={styles.slotsProgressLabelsRow}>
-                            <Text style={styles.slotsConfirmedText}>
-                              Convocatoria: {playersCount} / {totalSlots} confirmados
-                            </Text>
-                            <Text style={styles.slotsRemainingText}>
-                              {slotsLeft > 0 ? `${slotsLeft} vacantes` : 'Equipos llenos'}
-                            </Text>
-                          </View>
-                          <View style={styles.slotsProgressBarBg}>
-                            <View
-                              style={[
-                                styles.slotsProgressBarFill,
-                                { width: `${fillPercentage}%` },
-                                isUrgentOneLeft && { backgroundColor: THEME.colors.neonPitch }
-                              ]}
-                            />
-                          </View>
-                        </View>
-
-                        {/* Fila 4: Telemetría Glicko-2 + Botón de Acción Primaria */}
-                        <View style={styles.cardFooterRow}>
-                          <View style={styles.cardFooterMeta}>
-                            <Text style={styles.cardMetaOverline}>SISTEMA</Text>
-                            <Text style={styles.cardMetaValue}>
-                              {isMember ? '✓ Inscrito en Sala' : 'Glicko-2 Oficial'}
-                            </Text>
-                          </View>
-
-                          <TouchableOpacity
-                            style={[
-                              styles.cardCtaBtn,
-                              isPrimaryAction ? styles.cardCtaBtnPrimary : styles.cardCtaBtnSecondary
-                            ]}
-                            onPress={() => open(value)}
-                            disabled={busy}
-                            activeOpacity={0.85}
-                          >
-                            <Text
-                              style={[
-                                styles.cardCtaBtnText,
-                                isPrimaryAction ? styles.cardCtaBtnTextPrimary : styles.cardCtaBtnTextSecondary
-                              ]}
-                            >
-                              {actionLabel}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            )}
-          </>
+          <CompetitionListView
+            tabMode={tabMode}
+            user={user}
+            list={list}
+            visibleList={visibleList}
+            openCount={openCount}
+            loading={loading}
+            busy={busy}
+            error={error}
+            currentRadius={currentRadius}
+            activeDistrictLabel={activeDistrictLabel}
+            filterDistrict={filterDistrict}
+            searchQuery={searchQuery}
+            onChangeSearchQuery={setSearchQuery}
+            filterFormat={filterFormat}
+            onChangeFilterFormat={setFilterFormat}
+            filterStatusMode={filterStatusMode}
+            onChangeFilterStatusMode={setFilterStatusMode}
+            filterLevel={filterLevel}
+            onOpenLevelSheet={() => setLevelSheetVisible(true)}
+            sortBy={sortBy}
+            onOpenSortSheet={() => setSortSheetVisible(true)}
+            filterMine={filterMine}
+            onChangeFilterMine={setFilterMine}
+            availabilityLoading={availabilityLoading}
+            onToggleAvailability={handleToggleAvailability}
+            onOpenRoom={open}
+            onOpenCreate={() => {
+              if (requireTestAlert('crear una convocatoria oficial')) return;
+              setError('');
+              setEditing(false);
+              setDistrict(null);
+              setPage('create');
+            }}
+            onOpenCode={() => {
+              if (onOpenJoinCode) {
+                onOpenJoinCode();
+              } else {
+                setPage('code');
+              }
+            }}
+            onOpenLocation={() => {
+              if (onOpenLocationSettings) {
+                onOpenLocationSettings();
+              } else {
+                setDistrictQuery('');
+                setPage('filter');
+              }
+            }}
+            onClearDistrictFilter={() => setFilterDistrict(null)}
+            onClearAllFilters={() => {
+              setFilterDistrict(null);
+              setFilterFormat('all');
+              setFilterStatusMode('all');
+              setFilterLevel('all');
+              setSearchQuery('');
+            }}
+            onOpenNotifications={onOpenNotifications}
+            onOpenLeaderboard={onOpenLeaderboard}
+            onNavigateToExplore={onNavigateToExplore}
+            dateLabel={dateLabel}
+          />
         )}
 
         {/* ========================================================
@@ -1926,6 +1557,83 @@ export default function CompetitionScreen({
           </>
         )}
       </ScrollView>
+
+      {/* Bottom Sheet: Ordenar resultados (Explorar) */}
+      <BottomSheet
+        visible={sortSheetVisible}
+        onClose={() => setSortSheetVisible(false)}
+        title="Ordenar salas"
+        subtitle="Elige cómo priorizar las convocatorias"
+      >
+        <View style={{ gap: 8 }}>
+          {SORT_OPTIONS.map((opt) => {
+            const active = sortBy === opt.id;
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                style={[styles.sheetOptionRow, active && styles.sheetOptionRowActive]}
+                onPress={() => {
+                  try { Haptics.selectionAsync(); } catch (e) {}
+                  setSortBy(opt.id);
+                  setSortSheetVisible(false);
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.sheetOptionText, active && styles.sheetOptionTextActive]}>
+                  {opt.label}
+                </Text>
+                {active ? <Text style={styles.sheetOptionCheck}>✓</Text> : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </BottomSheet>
+
+      {/* Bottom Sheet: Filtrar por nivel OVR */}
+      <BottomSheet
+        visible={levelSheetVisible}
+        onClose={() => setLevelSheetVisible(false)}
+        title="Filtrar por nivel"
+        subtitle="Selecciona la categoría Glicko-2 / OVR"
+      >
+        <View style={{ gap: 8 }}>
+          {LEVEL_OPTIONS.map((opt) => {
+            const active = filterLevel === opt.id;
+            return (
+              <TouchableOpacity
+                key={opt.id}
+                style={[styles.sheetOptionRow, active && styles.sheetOptionRowActive]}
+                onPress={() => {
+                  try { Haptics.selectionAsync(); } catch (e) {}
+                  setFilterLevel(opt.id);
+                  setLevelSheetVisible(false);
+                  setToast({
+                    visible: true,
+                    message: opt.id === 'all' ? 'Mostrando todos los niveles' : `Filtro: ${opt.label}`,
+                    type: 'info',
+                  });
+                }}
+                activeOpacity={0.8}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.sheetOptionText, active && styles.sheetOptionTextActive]}>
+                    {opt.label}
+                  </Text>
+                  <Text style={styles.sheetOptionDesc}>{opt.desc}</Text>
+                </View>
+                {active ? <Text style={styles.sheetOptionCheck}>✓</Text> : null}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </BottomSheet>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -3292,5 +3000,40 @@ const styles = StyleSheet.create({
     padding: 12,
     borderWidth: 1,
     borderColor: 'rgba(0, 255, 135, 0.3)'
+  },
+  sheetOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: THEME.spacing.lg,
+    paddingVertical: 14,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+  },
+  sheetOptionRowActive: {
+    backgroundColor: THEME.colors.primaryLight,
+    borderColor: THEME.colors.primary,
+  },
+  sheetOptionText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: THEME.colors.textPrimary,
+  },
+  sheetOptionTextActive: {
+    color: THEME.colors.primary,
+    fontWeight: '700',
+  },
+  sheetOptionDesc: {
+    fontSize: 12,
+    color: THEME.colors.textSecondary,
+    marginTop: 2,
+  },
+  sheetOptionCheck: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: THEME.colors.primary,
+    marginLeft: THEME.spacing.sm,
   }
 });

@@ -40,8 +40,8 @@ export default function App() {
   // Flujo Auth
   const [authScreen, setAuthScreen] = useState('SPLASH'); // 'SPLASH' | 'LOGIN' | 'REGISTER'
   
-  // Pestañas Principales (3 Destinos: Salas · Ranking · Perfil)
-  const [activeTab, setActiveTab] = useState('SALAS'); // 'SALAS' | 'RANKING' | 'PERFIL'
+  // Pestañas Principales (4 Destinos: Inicio · Explorar · Partidos · Perfil)
+  const [activeTab, setActiveTab] = useState('INICIO'); // 'INICIO' | 'EXPLORAR' | 'PARTIDOS' | 'PERFIL'
   
   // Sub-pantallas Nativas (Navegación Stack sin modales, con accesos secundarios)
   const [activeSubScreen, setActiveSubScreen] = useState(null); // 'NOTIFICATIONS' | 'LEADERBOARD' | 'CALIBRATION' | 'LOCATION_SETTINGS' | 'JOIN_CODE' | 'BIOMETRICS' | 'FOOTBALL_TEST'
@@ -79,7 +79,7 @@ export default function App() {
       setActiveSubScreen(null);
       setSelectedLobby(null);
       setActiveMatch(null);
-      setActiveTab('SALAS');
+      setActiveTab('INICIO');
     } else if (data.lobbyCode) {
       setActiveSubScreen(null);
       setSelectedLobby({ code: data.lobbyCode });
@@ -102,7 +102,7 @@ export default function App() {
       setActiveSubScreen(null);
       setSelectedLobby(null);
       setActiveMatch(null);
-      setActiveTab('SALAS');
+      setActiveTab('INICIO');
       return user;
     }
 
@@ -133,7 +133,7 @@ export default function App() {
           setActiveSubScreen(null);
           setSelectedLobby(null);
           setActiveMatch(null);
-          setActiveTab('SALAS');
+          setActiveTab('INICIO');
         }
         return syncedUser;
       } catch (err) {
@@ -276,7 +276,7 @@ export default function App() {
     socket.on('matchCancelled', () => {
       setAcceptanceData(null);
       setActiveMatch(null);
-      setActiveTab('SALAS');
+      setActiveTab('INICIO');
     });
 
     // Notificación en vivo de Peer Review asignado
@@ -545,7 +545,7 @@ export default function App() {
             }
           }
           setActiveSubScreen(null);
-          setActiveTab('SALAS');
+          setActiveTab('INICIO');
           const syncedUser = await syncMatchmakingEntryFlow(finalUser, { forceActivate: true });
           // Si existía una intención de notificación pendiente, resolverla (V-18)
           const pendingIntent = await storage.getPendingNotificationIntent();
@@ -604,7 +604,7 @@ export default function App() {
         onBackToRadar={() => {
           setSummaryData(null);
           setActiveMatch(null);
-          setActiveTab('SALAS');
+          setActiveTab('INICIO');
         }}
       />
     );
@@ -635,7 +635,7 @@ export default function App() {
         onBack={() => setSelectedLobby(null)}
         onStartSquadRadar={(code) => {
           setSelectedLobby(null);
-          setActiveTab('SALAS');
+          setActiveTab('INICIO');
         }}
       />
     );
@@ -660,7 +660,7 @@ export default function App() {
           setActiveSubScreen(null);
           setTargetCompetitionId(competitionId || null);
           setTargetCompetitionCode(code || null);
-          setActiveTab('SALAS');
+          setActiveTab('INICIO');
         }}
         onEnterLobby={(lobby) => {
           setActiveSubScreen(null);
@@ -777,7 +777,7 @@ export default function App() {
             currentUserRef.current = u;
           }
           setActiveSubScreen(null);
-          setActiveTab('SALAS');
+          setActiveTab('INICIO');
           await syncMatchmakingEntryFlow(finalUser, { forceActivate: true });
         }}
         onCancel={() => setActiveSubScreen(null)}
@@ -786,49 +786,64 @@ export default function App() {
   }
 
   // ==========================================
-  // VISTA PRINCIPAL CON BOTTOM NAVIGATION BAR (3 TABS: SALAS · RANKING · PERFIL)
+  // VISTA PRINCIPAL CON BOTTOM NAVIGATION BAR (4 TABS: INICIO · EXPLORAR · PARTIDOS · PERFIL)
   // ==========================================
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar style="light" backgroundColor={THEME.colors.bgCanvas} />
+      <StatusBar style="dark" backgroundColor={THEME.colors.bgCanvas} />
 
-      {/* Top Header con Marca y Accesos Secundarios */}
-      <View style={styles.topHeader}>
-        <View style={styles.brandRow}>
-          <Text style={styles.brandTitleWhite}>MATCH</Text>
-          <Text style={styles.brandTitleGreen}>SPORT</Text>
+      {/* Top Header con Marca y Accesos Secundarios (Inicio, Explorar, Partidos y Perfil tienen header propio) */}
+      {activeTab !== 'INICIO' && activeTab !== 'SALAS' && activeTab !== 'EXPLORAR' && activeTab !== 'PARTIDOS' && activeTab !== 'MIS_PARTIDOS' && activeTab !== 'PERFIL' && (
+        <View style={styles.topHeader}>
+          <View style={styles.brandRow}>
+            <Text style={styles.brandTitleDark}>MATCH</Text>
+            <Text style={styles.brandTitleGreen}>SPORT</Text>
+          </View>
+
+          <View style={styles.headerIconsRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ver Tabla de Posiciones y Ranking"
+              style={styles.headerIconButton}
+              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+              onPress={() => {
+                try { Haptics.selectionAsync(); } catch (e) {}
+                setActiveSubScreen('LEADERBOARD');
+              }}
+            >
+              <Text style={styles.headerIconText}>🏆</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Ver Avisos"
+              style={styles.headerIconButton}
+              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+              onPress={() => {
+                try { Haptics.selectionAsync(); } catch (e) {}
+                setActiveSubScreen('NOTIFICATIONS');
+              }}
+            >
+              <Text style={styles.headerIconText}>🔔</Text>
+            </Pressable>
+          </View>
         </View>
-
-        <View style={styles.headerIconsRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ver Tabla de Posiciones y Ranking"
-            style={styles.headerIconButton}
-            onPress={() => {
-              setActiveSubScreen(null);
-              setActiveTab('RANKING');
-            }}
-          >
-            <Text style={styles.headerIconText}>🏆</Text>
-          </Pressable>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Ver Notificaciones"
-            style={styles.headerIconButton}
-            onPress={() => setActiveSubScreen('NOTIFICATIONS')}
-          >
-            <Text style={styles.headerIconText}>🔔</Text>
-          </Pressable>
-        </View>
-      </View>
+      )}
 
       <View style={styles.tabContent}>
-        {(activeTab === 'SALAS' || activeTab === 'MIS_PARTIDOS') && (
+        {(activeTab === 'INICIO' || activeTab === 'SALAS') && (
           <CompetitionScreen
-            key="SALAS"
+            key="INICIO"
+            tabMode="INICIO"
             user={currentUser}
             mine={false}
+            currentDistrict={currentDistrict}
+            currentRadius={currentRadius}
+            onOpenNotifications={() => setActiveSubScreen('NOTIFICATIONS')}
+            onOpenLeaderboard={() => setActiveSubScreen('LEADERBOARD')}
+            onOpenLocationSettings={() => setActiveSubScreen('LOCATION_SETTINGS')}
+            onOpenJoinCode={() => setActiveSubScreen('JOIN_CODE')}
+            onNavigateToExplore={() => setActiveTab('EXPLORAR')}
             onUserUpdated={(updatedUser, options = {}) => {
               if (options.manuallyPaused !== undefined) {
                 manuallyPausedRef.current = Boolean(options.manuallyPaused);
@@ -853,10 +868,70 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'RANKING' && (
-          <LeaderboardScreen
-            key="RANKING"
-            currentUser={currentUser}
+        {activeTab === 'EXPLORAR' && (
+          <CompetitionScreen
+            key="EXPLORAR"
+            tabMode="EXPLORAR"
+            user={currentUser}
+            mine={false}
+            currentDistrict={currentDistrict}
+            currentRadius={currentRadius}
+            onOpenNotifications={() => setActiveSubScreen('NOTIFICATIONS')}
+            onOpenLeaderboard={() => setActiveSubScreen('LEADERBOARD')}
+            onOpenLocationSettings={() => setActiveSubScreen('LOCATION_SETTINGS')}
+            onOpenJoinCode={() => setActiveSubScreen('JOIN_CODE')}
+            onUserUpdated={(updatedUser, options = {}) => {
+              if (options.manuallyPaused !== undefined) {
+                manuallyPausedRef.current = Boolean(options.manuallyPaused);
+              }
+              if (updatedUser) {
+                setCurrentUser(updatedUser);
+                currentUserRef.current = updatedUser;
+                storage.saveUserSession(updatedUser).catch(() => {});
+                if (updatedUser.matchmakingStatus === 'IN_ROOM' && updatedUser.activeCompetitionId) {
+                  setTargetCompetitionId(updatedUser.activeCompetitionId);
+                  setTargetCompetitionCode(null);
+                }
+              }
+            }}
+            initialCompetitionId={targetCompetitionId}
+            initialCode={targetCompetitionCode}
+            onClearInitialTarget={() => {
+              setTargetCompetitionId(null);
+              setTargetCompetitionCode(null);
+            }}
+            onStartFootballTest={() => setActiveSubScreen('FOOTBALL_TEST')}
+          />
+        )}
+
+        {(activeTab === 'PARTIDOS' || activeTab === 'MIS_PARTIDOS') && (
+          <CompetitionScreen
+            key="PARTIDOS"
+            tabMode="PARTIDOS"
+            user={currentUser}
+            mine={true}
+            onNavigateToExplore={() => setActiveTab('EXPLORAR')}
+            onUserUpdated={(updatedUser, options = {}) => {
+              if (options.manuallyPaused !== undefined) {
+                manuallyPausedRef.current = Boolean(options.manuallyPaused);
+              }
+              if (updatedUser) {
+                setCurrentUser(updatedUser);
+                currentUserRef.current = updatedUser;
+                storage.saveUserSession(updatedUser).catch(() => {});
+                if (updatedUser.matchmakingStatus === 'IN_ROOM' && updatedUser.activeCompetitionId) {
+                  setTargetCompetitionId(updatedUser.activeCompetitionId);
+                  setTargetCompetitionCode(null);
+                }
+              }
+            }}
+            initialCompetitionId={targetCompetitionId}
+            initialCode={targetCompetitionCode}
+            onClearInitialTarget={() => {
+              setTargetCompetitionId(null);
+              setTargetCompetitionCode(null);
+            }}
+            onStartFootballTest={() => setActiveSubScreen('FOOTBALL_TEST')}
           />
         )}
 
@@ -864,16 +939,23 @@ export default function App() {
           <ProfileScreen
             user={currentUser}
             onLogout={handleLogout}
-            onOpenLeaderboard={() => {
-              setActiveSubScreen(null);
-              setActiveTab('RANKING');
+            onUserUpdated={(updatedUser) => {
+              if (updatedUser) {
+                setCurrentUser(updatedUser);
+                currentUserRef.current = updatedUser;
+                storage.saveUserSession(updatedUser).catch(() => {});
+              }
             }}
-            onNavigateToPlay={() => setActiveTab('SALAS')}
+            onOpenLeaderboard={() => {
+              setActiveSubScreen('LEADERBOARD');
+            }}
+            onNavigateToPlay={() => setActiveTab('INICIO')}
+            onNavigateToExplore={() => setActiveTab('EXPLORAR')}
           />
         )}
       </View>
 
-      {/* Persistent Bottom Bar (3 Destinos: Salas · Ranking · Perfil) */}
+      {/* Persistent Bottom Bar (4 Destinos: Inicio · Explorar · Partidos · Perfil) */}
       <BottomNavBar
         activeTab={activeTab}
         onSelectTab={(tab) => {
@@ -943,20 +1025,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingVertical: THEME.spacing.sm,
     backgroundColor: THEME.colors.bgCanvas,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: THEME.colors.border,
   },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  brandTitleWhite: {
+  brandTitleDark: {
     fontSize: 18,
     fontWeight: '900',
-    color: '#FFFFFF',
+    color: THEME.colors.textPrimary,
     letterSpacing: 0.5,
   },
   brandTitleGreen: {
@@ -968,17 +1050,18 @@ const styles = StyleSheet.create({
   headerIconsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: THEME.spacing.sm,
   },
   headerIconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: THEME.radius.md,
     backgroundColor: THEME.colors.cardBg,
     borderWidth: 1,
     borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    ...THEME.shadows.sm,
   },
   headerIconText: {
     fontSize: 18,

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,13 @@ import {
   StyleSheet,
   SafeAreaView,
   Image,
-  ActivityIndicator
+  RefreshControl,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { api } from '../services/api';
 import { THEME } from '../theme';
+import { SkeletonCardList } from '../components/SkeletonLoader';
+import Toast from '../components/Toast';
 
 function getPlayerName(item) {
   return item?.name || item?.user?.name || 'Jugador';
@@ -23,7 +25,11 @@ function getPlayerFirstName(item) {
 }
 
 function getPlayerAvatar(item) {
-  return item?.avatar || item?.user?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(getPlayerFirstName(item))}`;
+  return (
+    item?.avatar ||
+    item?.user?.avatar ||
+    `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(getPlayerFirstName(item))}`
+  );
 }
 
 function getPlayerElo(item) {
@@ -35,34 +41,52 @@ function getPlayerDistrict(item) {
 }
 
 export default function LeaderboardScreen({ currentUser, onBack }) {
-  const [selectedSport, setSelectedSport] = useState('futbol');
+  const [selectedSport] = useState('futbol');
   const [selectedFormat, setSelectedFormat] = useState('5v5');
   const [leaders, setLeaders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
 
   const formats = ['5v5', '6v6', '7v7', '1v1'];
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    (async () => {
+  const fetchLeaderboard = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) setLoading(true);
+      setErrorMsg('');
       try {
         const res = await api.getLeaderboard(selectedSport, selectedFormat);
-        if (active) {
-          if (res && Array.isArray(res.leaderboard)) {
-            setLeaders(res.leaderboard);
-          } else {
-            setLeaders([]);
-          }
+        if (res && Array.isArray(res.leaderboard)) {
+          setLeaders(res.leaderboard);
+        } else {
+          setLeaders([]);
         }
       } catch (e) {
-        if (active) setLeaders([]);
+        setErrorMsg('No pudimos cargar la tabla de posiciones.');
+        if (silent) {
+          setToast({
+            visible: true,
+            message: 'Error al actualizar el ranking',
+            type: 'error',
+          });
+        }
       } finally {
-        if (active) setLoading(false);
+        setLoading(false);
+        setRefreshing(false);
       }
-    })();
-    return () => { active = false; };
-  }, [selectedSport, selectedFormat]);
+    },
+    [selectedSport, selectedFormat]
+  );
+
+  useEffect(() => {
+    fetchLeaderboard();
+  }, [fetchLeaderboard]);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    fetchLeaderboard({ silent: true });
+  };
 
   const top1 = leaders[0] || null;
   const top2 = leaders[1] || null;
@@ -72,11 +96,17 @@ export default function LeaderboardScreen({ currentUser, onBack }) {
     <SafeAreaView style={styles.container}>
       {/* Top Bar */}
       <View style={styles.topBar}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={styles.topLeft}>
           {onBack && (
             <TouchableOpacity
               style={styles.backBtn}
-              onPress={onBack}
+              onPress={() => {
+                try {
+                  Haptics.selectionAsync();
+                } catch (e) {}
+                onBack();
+              }}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Volver"
             >
@@ -85,17 +115,32 @@ export default function LeaderboardScreen({ currentUser, onBack }) {
           )}
           <View>
             <Text style={styles.brandSmall}>MATCHSPORT RANKING</Text>
-            <Text style={styles.topTitle}>TABLA DE POSICIONES</Text>
+            <Text style={styles.topTitle}>Tabla de Posiciones</Text>
           </View>
         </View>
         <View style={styles.seasonBadge}>
-          <Text style={styles.seasonText}>GLICKO-2 OFICIAL</Text>
+          <Text style={styles.seasonText}>GLICKO-2</Text>
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor={THEME.colors.primary}
+            colors={[THEME.colors.primary]}
+          />
+        }
+      >
         {/* Filter Pills por Formato */}
-        <View style={styles.filterRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+        >
           {formats.map((fmt) => {
             const isActive = selectedFormat === fmt;
             return (
@@ -103,9 +148,12 @@ export default function LeaderboardScreen({ currentUser, onBack }) {
                 key={fmt}
                 style={[styles.filterChip, isActive && styles.filterChipActive]}
                 onPress={() => {
-                  try { Haptics.selectionAsync(); } catch (e) {}
+                  try {
+                    Haptics.selectionAsync();
+                  } catch (e) {}
                   setSelectedFormat(fmt);
                 }}
+                activeOpacity={0.8}
               >
                 <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
                   ⚽ Fútbol {fmt}
@@ -113,25 +161,36 @@ export default function LeaderboardScreen({ currentUser, onBack }) {
               </TouchableOpacity>
             );
           })}
-        </View>
+        </ScrollView>
 
         {loading ? (
-          <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-            <ActivityIndicator color={THEME.colors.primary} size="large" />
-            <Text style={{ color: THEME.colors.textMuted, fontSize: 13, marginTop: 12 }}>
-              Cargando ranking de jugadores...
-            </Text>
+          <View style={styles.skeletonWrap}>
+            <SkeletonCardList count={4} />
+          </View>
+        ) : errorMsg ? (
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyIcon}>⚠️</Text>
+            <Text style={styles.emptyTitle}>Error de conexión</Text>
+            <Text style={styles.emptyText}>{errorMsg}</Text>
+            <TouchableOpacity
+              style={styles.emptyBtn}
+              onPress={() => fetchLeaderboard()}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.emptyBtnText}>Reintentar</Text>
+            </TouchableOpacity>
           </View>
         ) : leaders.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyIcon}>🏆</Text>
             <Text style={styles.emptyTitle}>Sin jugadores clasificados en {selectedFormat}</Text>
             <Text style={styles.emptyText}>
-              Aún no hay suficientes jugadores clasificados en la modalidad {selectedFormat}. Completa partidos oficiales para liderar la tabla de tu distrito.
+              Aún no hay suficientes jugadores clasificados en {selectedFormat}. Completa partidos
+              oficiales para liderar la tabla de tu distrito.
             </Text>
             {onBack && (
-              <TouchableOpacity style={styles.emptyBtn} onPress={onBack}>
-                <Text style={styles.emptyBtnText}>Volver a Jugar</Text>
+              <TouchableOpacity style={styles.emptyBtn} onPress={onBack} activeOpacity={0.85}>
+                <Text style={styles.emptyBtnText}>Volver</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -139,46 +198,69 @@ export default function LeaderboardScreen({ currentUser, onBack }) {
           <>
             {/* Podium Top 3 */}
             {top1 && (
-              <View style={styles.podiumContainer}>
-                {/* Top 2 - Plata */}
-                {top2 && (
-                  <View style={styles.podiumCol2}>
-                    <View style={styles.avatarCrownWrap}>
-                      <Text style={styles.silverCrown}>🥈</Text>
-                      <Image source={{ uri: getPlayerAvatar(top2) }} style={styles.podiumAvatar} />
-                      <View style={styles.silverBadge}><Text style={styles.badgeRankNum}>2</Text></View>
+              <View style={styles.podiumCard}>
+                <View style={styles.podiumContainer}>
+                  {/* Top 2 - Plata */}
+                  {top2 && (
+                    <View style={styles.podiumCol2}>
+                      <View style={styles.avatarCrownWrap}>
+                        <Text style={styles.silverCrown}>🥈</Text>
+                        <Image
+                          source={{ uri: getPlayerAvatar(top2) }}
+                          style={styles.podiumAvatar}
+                        />
+                        <View style={styles.silverBadge}>
+                          <Text style={styles.badgeRankNum}>2</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.podiumName} numberOfLines={1}>
+                        {getPlayerFirstName(top2)}
+                      </Text>
+                      <Text style={styles.podiumElo}>{getPlayerElo(top2)} Elo</Text>
+                      <View style={styles.podiumStep2} />
                     </View>
-                    <Text style={styles.podiumName} numberOfLines={1}>{getPlayerFirstName(top2)}</Text>
-                    <Text style={styles.podiumElo}>{getPlayerElo(top2)} Elo</Text>
-                    <View style={styles.podiumStep2} />
-                  </View>
-                )}
+                  )}
 
-                {/* Top 1 - Oro */}
-                <View style={styles.podiumCol1}>
-                  <View style={styles.avatarCrownWrap}>
-                    <Text style={styles.goldCrown}>👑</Text>
-                    <Image source={{ uri: getPlayerAvatar(top1) }} style={[styles.podiumAvatar, styles.avatarGold]} />
-                    <View style={styles.goldBadge}><Text style={styles.badgeRankNum}>1</Text></View>
+                  {/* Top 1 - Oro */}
+                  <View style={styles.podiumCol1}>
+                    <View style={styles.avatarCrownWrap}>
+                      <Text style={styles.goldCrown}>👑</Text>
+                      <Image
+                        source={{ uri: getPlayerAvatar(top1) }}
+                        style={[styles.podiumAvatar, styles.avatarGold]}
+                      />
+                      <View style={styles.goldBadge}>
+                        <Text style={styles.badgeRankNum}>1</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.podiumNameGold} numberOfLines={1}>
+                      {getPlayerFirstName(top1)}
+                    </Text>
+                    <Text style={styles.podiumEloGold}>{getPlayerElo(top1)} Elo</Text>
+                    <View style={styles.podiumStep1} />
                   </View>
-                  <Text style={styles.podiumNameGold} numberOfLines={1}>{getPlayerFirstName(top1)}</Text>
-                  <Text style={styles.podiumEloGold}>{getPlayerElo(top1)} Elo</Text>
-                  <View style={styles.podiumStep1} />
+
+                  {/* Top 3 - Bronce */}
+                  {top3 && (
+                    <View style={styles.podiumCol3}>
+                      <View style={styles.avatarCrownWrap}>
+                        <Text style={styles.bronzeCrown}>🥉</Text>
+                        <Image
+                          source={{ uri: getPlayerAvatar(top3) }}
+                          style={styles.podiumAvatar}
+                        />
+                        <View style={styles.bronzeBadge}>
+                          <Text style={styles.badgeRankNum}>3</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.podiumName} numberOfLines={1}>
+                        {getPlayerFirstName(top3)}
+                      </Text>
+                      <Text style={styles.podiumElo}>{getPlayerElo(top3)} Elo</Text>
+                      <View style={styles.podiumStep3} />
+                    </View>
+                  )}
                 </View>
-
-                {/* Top 3 - Bronce */}
-                {top3 && (
-                  <View style={styles.podiumCol3}>
-                    <View style={styles.avatarCrownWrap}>
-                      <Text style={styles.bronzeCrown}>🥉</Text>
-                      <Image source={{ uri: getPlayerAvatar(top3) }} style={styles.podiumAvatar} />
-                      <View style={styles.bronzeBadge}><Text style={styles.badgeRankNum}>3</Text></View>
-                    </View>
-                    <Text style={styles.podiumName} numberOfLines={1}>{getPlayerFirstName(top3)}</Text>
-                    <Text style={styles.podiumElo}>{getPlayerElo(top3)} Elo</Text>
-                    <View style={styles.podiumStep3} />
-                  </View>
-                )}
               </View>
             )}
 
@@ -187,21 +269,34 @@ export default function LeaderboardScreen({ currentUser, onBack }) {
               <Text style={styles.tableHeader}>CLASIFICACIÓN GENERAL ({selectedFormat})</Text>
               {leaders.map((item, index) => {
                 const itemId = item.id || item.user?.id;
-                const isUser = currentUser && (currentUser.id === itemId);
+                const isUser = currentUser && currentUser.id === itemId;
                 const name = getPlayerName(item);
                 const avatar = getPlayerAvatar(item);
                 const district = getPlayerDistrict(item);
                 const elo = getPlayerElo(item);
                 const rankNum = item.rank || index + 1;
                 const wins = item.wins || 0;
+                const isLast = index === leaders.length - 1;
 
                 return (
-                  <View key={itemId || index} style={[styles.tableRow, isUser && styles.tableRowMe]}>
-                    <Text style={styles.rankCol}>#{rankNum}</Text>
+                  <View
+                    key={itemId || index}
+                    style={[
+                      styles.tableRow,
+                      isLast && styles.tableRowLast,
+                      isUser && styles.tableRowMe,
+                    ]}
+                  >
+                    <Text style={[styles.rankCol, isUser && styles.rankColMe]}>#{rankNum}</Text>
                     <Image source={{ uri: avatar }} style={styles.tableAvatar} />
                     <View style={styles.nameCol}>
-                      <Text style={[styles.tableName, isUser && styles.tableNameMe]}>{name}</Text>
-                      <Text style={styles.tableSub}>{district} • {wins}W</Text>
+                      <Text style={[styles.tableName, isUser && styles.tableNameMe]} numberOfLines={1}>
+                        {name}
+                        {isUser ? ' (Tú)' : ''}
+                      </Text>
+                      <Text style={styles.tableSub} numberOfLines={1}>
+                        {district} • {wins} {wins === 1 ? 'victoria' : 'victorias'}
+                      </Text>
                     </View>
                     <View style={styles.eloCol}>
                       <Text style={styles.tableElo}>{elo}</Text>
@@ -214,6 +309,13 @@ export default function LeaderboardScreen({ currentUser, onBack }) {
           </>
         )}
       </ScrollView>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 }
@@ -227,141 +329,167 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingVertical: THEME.spacing.md,
+    backgroundColor: THEME.colors.bgSurface,
     borderBottomWidth: 1,
     borderBottomColor: THEME.colors.border,
   },
+  topLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.md,
+  },
   backBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: THEME.radius.sm,
-    backgroundColor: THEME.colors.cardBg,
+    width: 44,
+    height: 44,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.cardElevated,
     borderWidth: 1,
     borderColor: THEME.colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   backBtnText: {
     color: THEME.colors.textPrimary,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    backgroundColor: THEME.colors.cardBg,
-    borderRadius: THEME.radius.lg,
-    padding: 28,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    marginVertical: 20,
-    gap: 8,
-  },
-  emptyIcon: {
-    fontSize: 36,
-    marginBottom: 4,
-  },
-  emptyTitle: {
-    color: THEME.colors.textPrimary,
-    fontSize: 15,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  emptyText: {
-    color: THEME.colors.textMuted,
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  emptyBtn: {
-    backgroundColor: THEME.colors.primary,
-    borderRadius: THEME.radius.md,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    marginTop: 8,
-  },
-  emptyBtnText: {
-    color: '#00210B',
-    fontSize: 12,
+    fontSize: 18,
     fontWeight: '800',
   },
   brandSmall: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '800',
     color: THEME.colors.primary,
-    letterSpacing: 1,
+    letterSpacing: 0.9,
   },
   topTitle: {
-    fontSize: 15,
-    fontWeight: '900',
+    fontSize: 18,
+    fontWeight: '800',
     color: THEME.colors.textPrimary,
   },
   seasonBadge: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    backgroundColor: THEME.colors.goldLight,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: 6,
     borderRadius: THEME.radius.pill,
     borderWidth: 1,
     borderColor: THEME.colors.borderGold,
   },
   seasonText: {
-    color: THEME.colors.goldLight,
-    fontSize: 10,
-    fontWeight: '900',
+    color: THEME.colors.goldDark,
+    fontSize: 11,
+    fontWeight: '800',
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 24,
-    gap: 16,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingTop: THEME.spacing.md,
+    paddingBottom: THEME.spacing.xxl,
+    gap: THEME.spacing.lg,
   },
   filterRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: THEME.spacing.sm,
+    paddingVertical: 2,
   },
   filterChip: {
-    backgroundColor: THEME.colors.cardBg,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    backgroundColor: THEME.colors.bgSurface,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     borderRadius: THEME.radius.pill,
     borderWidth: 1,
     borderColor: THEME.colors.border,
   },
   filterChipActive: {
-    backgroundColor: 'rgba(0, 230, 118, 0.12)',
+    backgroundColor: THEME.colors.primary,
     borderColor: THEME.colors.primary,
   },
   filterChipText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: THEME.colors.textSecondary,
   },
   filterChipTextActive: {
-    color: THEME.colors.primary,
+    color: THEME.colors.textOnPrimary,
+  },
+  skeletonWrap: {
+    marginTop: THEME.spacing.xs,
+  },
+  emptyContainer: {
+    alignItems: 'center',
+    backgroundColor: THEME.colors.bgSurface,
+    borderRadius: THEME.radius.lg,
+    padding: THEME.spacing.xl,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    marginVertical: THEME.spacing.md,
+    gap: THEME.spacing.sm,
+    ...THEME.shadows.sm,
+  },
+  emptyIcon: {
+    fontSize: 38,
+    marginBottom: 4,
+  },
+  emptyTitle: {
+    color: THEME.colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  emptyText: {
+    color: THEME.colors.textSecondary,
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
+  emptyBtn: {
+    backgroundColor: THEME.colors.primary,
+    borderRadius: THEME.radius.pill,
+    paddingVertical: 12,
+    paddingHorizontal: THEME.spacing.xl,
+    marginTop: THEME.spacing.sm,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  emptyBtnText: {
+    color: THEME.colors.textOnPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  podiumCard: {
+    backgroundColor: THEME.colors.bgSurface,
+    borderRadius: THEME.radius.xl,
+    paddingHorizontal: THEME.spacing.md,
+    paddingTop: THEME.spacing.lg,
+    paddingBottom: 0,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    overflow: 'hidden',
+    ...THEME.shadows.sm,
   },
   podiumContainer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'center',
-    height: 190,
-    gap: 12,
-    marginTop: 8,
+    height: 196,
+    gap: THEME.spacing.md,
   },
   podiumCol1: {
     alignItems: 'center',
-    width: 90,
+    width: 96,
   },
   podiumCol2: {
     alignItems: 'center',
-    width: 80,
+    width: 84,
   },
   podiumCol3: {
     alignItems: 'center',
-    width: 80,
+    width: 84,
   },
   avatarCrownWrap: {
     alignItems: 'center',
     position: 'relative',
-    marginBottom: 4,
+    marginBottom: 6,
   },
   goldCrown: {
     fontSize: 18,
@@ -380,21 +508,22 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 26,
     borderWidth: 2,
-    borderColor: THEME.colors.border,
+    borderColor: THEME.colors.borderHover,
+    backgroundColor: THEME.colors.cardElevated,
   },
   avatarGold: {
-    width: 62,
-    height: 62,
-    borderRadius: 31,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     borderColor: THEME.colors.gold,
   },
   goldBadge: {
     position: 'absolute',
     bottom: -4,
     backgroundColor: THEME.colors.gold,
-    borderRadius: 8,
-    width: 16,
-    height: 16,
+    borderRadius: 9,
+    width: 18,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -402,142 +531,156 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -4,
     backgroundColor: '#9CA3AF',
-    borderRadius: 8,
-    width: 16,
-    height: 16,
+    borderRadius: 9,
+    width: 18,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bronzeBadge: {
     position: 'absolute',
     bottom: -4,
-    backgroundColor: '#B45309',
-    borderRadius: 8,
-    width: 16,
-    height: 16,
+    backgroundColor: '#D97706',
+    borderRadius: 9,
+    width: 18,
+    height: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
   badgeRankNum: {
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: '900',
-    color: '#000',
+    color: '#FFFFFF',
   },
   podiumName: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: THEME.colors.textPrimary,
   },
   podiumNameGold: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '900',
-    color: THEME.colors.gold,
+    color: THEME.colors.goldDark,
   },
   podiumElo: {
-    fontSize: 10,
+    fontSize: 11,
     color: THEME.colors.textSecondary,
     fontWeight: '700',
   },
   podiumEloGold: {
-    fontSize: 11,
+    fontSize: 12,
     color: THEME.colors.primary,
     fontWeight: '900',
   },
   podiumStep1: {
     width: '100%',
-    height: 70,
-    backgroundColor: 'rgba(245, 158, 11, 0.2)',
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
+    height: 66,
+    backgroundColor: THEME.colors.goldLight,
+    borderTopLeftRadius: THEME.radius.md,
+    borderTopRightRadius: THEME.radius.md,
     borderWidth: 1,
+    borderBottomWidth: 0,
     borderColor: THEME.colors.borderGold,
     marginTop: 6,
   },
   podiumStep2: {
     width: '100%',
-    height: 50,
-    backgroundColor: 'rgba(156, 163, 175, 0.15)',
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
+    height: 46,
+    backgroundColor: THEME.colors.cardElevated,
+    borderTopLeftRadius: THEME.radius.md,
+    borderTopRightRadius: THEME.radius.md,
     borderWidth: 1,
+    borderBottomWidth: 0,
     borderColor: THEME.colors.border,
     marginTop: 6,
   },
   podiumStep3: {
     width: '100%',
-    height: 35,
-    backgroundColor: 'rgba(180, 83, 9, 0.15)',
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
+    height: 32,
+    backgroundColor: '#FEF3C7',
+    borderTopLeftRadius: THEME.radius.md,
+    borderTopRightRadius: THEME.radius.md,
     borderWidth: 1,
+    borderBottomWidth: 0,
     borderColor: THEME.colors.border,
     marginTop: 6,
   },
   tableCard: {
-    backgroundColor: THEME.colors.cardBg,
-    borderRadius: THEME.radius.lg,
-    padding: 14,
+    backgroundColor: THEME.colors.bgSurface,
+    borderRadius: THEME.radius.xl,
+    padding: THEME.spacing.lg,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    gap: 10,
+    gap: THEME.spacing.xs,
+    ...THEME.shadows.sm,
   },
   tableHeader: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    color: THEME.colors.textMuted,
+    color: THEME.colors.textSecondary,
     letterSpacing: 0.8,
+    marginBottom: THEME.spacing.xs,
   },
   tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.04)',
-    gap: 10,
+    borderBottomColor: THEME.colors.borderLight,
+    gap: THEME.spacing.md,
+  },
+  tableRowLast: {
+    borderBottomWidth: 0,
   },
   tableRowMe: {
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
+    backgroundColor: THEME.colors.primaryLight,
     borderRadius: THEME.radius.md,
-    paddingHorizontal: 8,
+    paddingHorizontal: THEME.spacing.sm,
+    borderBottomWidth: 0,
   },
   rankCol: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '900',
     color: THEME.colors.textSecondary,
-    width: 24,
+    width: 28,
+  },
+  rankColMe: {
+    color: THEME.colors.primary,
   },
   tableAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: THEME.colors.cardElevated,
   },
   nameCol: {
     flex: 1,
   },
   tableName: {
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
     color: THEME.colors.textPrimary,
   },
   tableNameMe: {
     color: THEME.colors.primary,
+    fontWeight: '800',
   },
   tableSub: {
-    fontSize: 9,
-    color: THEME.colors.textMuted,
+    fontSize: 12,
+    color: THEME.colors.textSecondary,
     marginTop: 1,
   },
   eloCol: {
     alignItems: 'flex-end',
   },
   tableElo: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '900',
     color: THEME.colors.primary,
   },
   tableStreak: {
-    fontSize: 9,
-    color: THEME.colors.gold,
+    fontSize: 11,
+    color: THEME.colors.goldDark,
     fontWeight: '700',
     marginTop: 1,
   },

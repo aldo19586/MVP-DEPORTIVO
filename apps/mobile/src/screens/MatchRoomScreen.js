@@ -867,16 +867,16 @@ export default function MatchRoomScreen({ match, currentUser, onMatchFinished, o
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B0E14', // Obsidian pitch canvas
+    backgroundColor: THEME.colors.bgCanvas,
   },
 
   // ==========================================
   // SCOREBUG HUD SUPERIOR FIJO
   // ==========================================
   scorebugContainer: {
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.bgSurface,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0, 255, 135, 0.15)',
+    borderBottomColor: THEME.colors.border,
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 12,
@@ -890,22 +890,22 @@ const styles = StyleSheet.create({
   matchIdBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
+    backgroundColor: THEME.colors.dangerLight,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
+    borderColor: 'rgba(220, 38, 38, 0.25)',
   },
   livePulseDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#EF4444',
+    backgroundColor: THEME.colors.danger,
     marginRight: 6,
   },
   liveBadgeText: {
-    color: '#EF4444',
+    color: THEME.colors.danger,
     fontSize: 10,
     fontWeight: '900',
     letterSpacing: 0.8,
@@ -919,7 +919,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   leagueTagText: {
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.5,
@@ -950,12 +950,12 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   teamBadgeAlpha: {
-    backgroundColor: 'rgba(0, 255, 135, 0.12)',
-    borderColor: '#00FF87',
+    backgroundColor: THEME.colors.primaryLight,
+    borderColor: THEME.colors.primary,
   },
   teamBadgeBeta: {
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
-    borderColor: '#F59E0B',
+    backgroundColor: THEME.colors.goldLight,
+    borderColor: THEME.colors.warning,
   },
   teamBadgeIcon: {
     fontSize: 22,
@@ -964,33 +964,33 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -2,
     right: -4,
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 4,
   },
   tuBadgeText: {
-    color: '#00210C',
+    color: THEME.colors.textOnPrimary,
     fontSize: 8,
     fontWeight: '900',
   },
   teamNameText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
     textAlign: 'center',
   },
   teamSubtitleAlpha: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#00FF87',
+    color: THEME.colors.primary,
     letterSpacing: 0.5,
     marginTop: 1,
   },
   teamSubtitleBeta: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#F59E0B',
+    color: THEME.colors.warning,
     letterSpacing: 0.5,
     marginTop: 1,
   },
@@ -1008,30 +1008,29 @@ const styles = StyleSheet.create({
   giantDigitAlpha: {
     fontSize: 38,
     fontWeight: '900',
-    color: '#00FF87',
-    textShadowColor: 'rgba(0, 255, 135, 0.4)',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 10,
+    color: THEME.colors.primary,
   },
   digitColon: {
     fontSize: 28,
     fontWeight: '300',
-    color: '#4B5563',
+    color: THEME.colors.textMuted,
   },
   giantDigitBeta: {
     fontSize: 38,
     fontWeight: '900',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   globalPill: {
-    backgroundColor: '#1F2937',
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     marginTop: 2,
   },
   globalPillText: {
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     fontSize: 8,
     fontWeight: '800',
     letterSpacing: 0.5,
@@ -1040,8 +1039,10 @@ const styles = StyleSheet.create({
   // Timeline Goleadores y Telemetría
   timelineScorersBox: {
     marginTop: 8,
-    backgroundColor: 'rgba(11, 14, 20, 0.7)',
+    backgroundColor: THEME.colors.cardElevated,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderLight,
     padding: 8,
   },
   scorersRow: {
@@ -1059,17 +1060,17 @@ const styles = StyleSheet.create({
   },
   scorerItemLeft: {
     fontSize: 10,
-    color: '#D1D5DB',
+    color: THEME.colors.textSecondary,
     marginVertical: 1,
   },
   scorerItemRight: {
     fontSize: 10,
-    color: '#D1D5DB',
+    color: THEME.colors.textSecondary,
     marginVertical: 1,
   },
   scorerPlayer: {
     fontWeight: '700',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   possessionRow: {
     flexDirection: 'row',
@@ -1079,27 +1080,27 @@ const styles = StyleSheet.create({
   possessionTextLeft: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
   possessionTextRight: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   possessionBarTrack: {
     height: 4,
-    backgroundColor: '#374151',
+    backgroundColor: THEME.colors.border,
     borderRadius: 2,
     flexDirection: 'row',
     overflow: 'hidden',
   },
   possessionFillAlpha: {
     height: '100%',
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
   },
   possessionFillBeta: {
     height: '100%',
-    backgroundColor: '#F59E0B',
+    backgroundColor: THEME.colors.warning,
   },
 
   // ==========================================
@@ -1108,22 +1109,22 @@ const styles = StyleSheet.create({
   disputeActionBanner: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#10131A',
+    backgroundColor: THEME.colors.bgCanvas,
   },
   disputeQuickBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.12)',
+    backgroundColor: THEME.colors.warningLight,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
+    borderColor: THEME.colors.borderGold,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     gap: 8,
   },
   disputeQuickBtnSent: {
-    backgroundColor: 'rgba(239, 68, 68, 0.15)',
-    borderColor: '#EF4444',
+    backgroundColor: THEME.colors.dangerLight,
+    borderColor: THEME.colors.danger,
   },
   disputeIcon: {
     fontSize: 18,
@@ -1134,17 +1135,17 @@ const styles = StyleSheet.create({
   disputeTitle: {
     fontSize: 10,
     fontWeight: '900',
-    color: '#FBBF24',
+    color: THEME.colors.goldDark,
     letterSpacing: 0.4,
   },
   disputeSubtitle: {
     fontSize: 9,
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     marginTop: 1,
   },
   disputeArrow: {
     fontSize: 16,
-    color: '#FBBF24',
+    color: THEME.colors.goldDark,
     fontWeight: '900',
   },
 
@@ -1153,9 +1154,9 @@ const styles = StyleSheet.create({
   // ==========================================
   tacticalTabBar: {
     flexDirection: 'row',
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.bgSurface,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+    borderBottomColor: THEME.colors.border,
   },
   tacticalTabItem: {
     flex: 1,
@@ -1165,15 +1166,15 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   tacticalTabItemActive: {
-    backgroundColor: 'rgba(0, 255, 135, 0.04)',
+    backgroundColor: THEME.colors.primaryLight,
   },
   tacticalTabLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   tacticalTabLabelActive: {
-    color: '#00FF87',
+    color: THEME.colors.primary,
     fontWeight: '900',
   },
   tabActiveIndicator: {
@@ -1182,7 +1183,7 @@ const styles = StyleSheet.create({
     left: '15%',
     right: '15%',
     height: 2.5,
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
     borderRadius: 1.5,
   },
   tabWithBadgeRow: {
@@ -1191,7 +1192,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   chatCountPill: {
-    backgroundColor: 'rgba(0, 255, 135, 0.2)',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 8,
@@ -1199,7 +1200,7 @@ const styles = StyleSheet.create({
   chatCountText: {
     fontSize: 8,
     fontWeight: '900',
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
 
   contentContainer: {
@@ -1223,40 +1224,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
     paddingVertical: 9,
     borderRadius: 8,
     gap: 6,
   },
   rosterTeamBtnActiveAlpha: {
-    borderColor: '#00FF87',
-    backgroundColor: 'rgba(0, 255, 135, 0.1)',
+    borderColor: THEME.colors.primary,
+    backgroundColor: THEME.colors.primaryLight,
   },
   rosterTeamBtnActiveBeta: {
-    borderColor: '#F59E0B',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    borderColor: THEME.colors.warning,
+    backgroundColor: THEME.colors.warningLight,
   },
   rosterDotAlpha: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
   },
   rosterDotBeta: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#F59E0B',
+    backgroundColor: THEME.colors.warning,
   },
   rosterTeamBtnText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   rosterTeamBtnTextActive: {
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
 
   playerCardList: {
@@ -1265,19 +1266,20 @@ const styles = StyleSheet.create({
   tacticalPlayerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: 10,
     padding: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: THEME.colors.border,
     gap: 10,
+    ...THEME.shadows.sm,
   },
   playerAvatarImg: {
     width: 40,
     height: 40,
     borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: THEME.colors.border,
   },
   playerInfoCol: {
     flex: 1,
@@ -1290,16 +1292,16 @@ const styles = StyleSheet.create({
   playerCardName: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   playerTuChip: {
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
   },
   playerTuChipText: {
-    color: '#00210C',
+    color: THEME.colors.textOnPrimary,
     fontSize: 8,
     fontWeight: '900',
   },
@@ -1311,7 +1313,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   positionBadge: {
-    backgroundColor: '#1F2937',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
@@ -1319,16 +1321,16 @@ const styles = StyleSheet.create({
   positionBadgeText: {
     fontSize: 8,
     fontWeight: '900',
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
   playerStatusLive: {
     fontSize: 9,
-    color: '#10B981',
+    color: THEME.colors.success,
     fontWeight: '700',
   },
   playerStatHighlights: {
     fontSize: 9,
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   playerRatingCol: {
     alignItems: 'flex-end',
@@ -1337,10 +1339,10 @@ const styles = StyleSheet.create({
   playerStarText: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#F59E0B',
+    color: THEME.colors.warning,
   },
   ovrBadge: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
+    backgroundColor: THEME.colors.goldLight,
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 4,
@@ -1348,16 +1350,17 @@ const styles = StyleSheet.create({
   ovrText: {
     fontSize: 8,
     fontWeight: '900',
-    color: '#FBBF24',
+    color: THEME.colors.goldDark,
   },
 
   venueIntelCard: {
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
     gap: 6,
+    ...THEME.shadows.sm,
   },
   venueHeaderRow: {
     flexDirection: 'row',
@@ -1367,27 +1370,27 @@ const styles = StyleSheet.create({
   venueTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   pitchReservedBadge: {
-    backgroundColor: 'rgba(0, 255, 135, 0.15)',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
   },
   pitchReservedText: {
-    color: '#00FF87',
+    color: THEME.colors.primary,
     fontSize: 8,
     fontWeight: '800',
   },
   venueNameBold: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
   venueAddressText: {
     fontSize: 10,
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   venueChipsRow: {
     flexDirection: 'row',
@@ -1397,8 +1400,10 @@ const styles = StyleSheet.create({
   },
   venueChip: {
     fontSize: 9,
-    color: '#D1D5DB',
-    backgroundColor: '#1F2937',
+    color: THEME.colors.textSecondary,
+    backgroundColor: THEME.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -1409,13 +1414,15 @@ const styles = StyleSheet.create({
   // ==========================================
   chatTabContainer: {
     flex: 1,
-    backgroundColor: '#0B0E14',
+    backgroundColor: THEME.colors.bgCanvas,
   },
   chatChannelBar: {
     flexDirection: 'row',
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.bgSurface,
+    borderBottomWidth: 1,
+    borderBottomColor: THEME.colors.borderLight,
     gap: 8,
   },
   channelBtn: {
@@ -1423,21 +1430,21 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 6,
     alignItems: 'center',
-    backgroundColor: '#10131A',
+    backgroundColor: THEME.colors.cardElevated,
   },
   channelBtnActive: {
-    backgroundColor: '#1F2937',
+    backgroundColor: THEME.colors.primaryLight,
     borderWidth: 1,
-    borderColor: '#00FF87',
+    borderColor: THEME.colors.primary,
   },
   channelBtnText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     letterSpacing: 0.5,
   },
   channelBtnTextActive: {
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
   chatFeedScroll: {
     flex: 1,
@@ -1449,9 +1456,9 @@ const styles = StyleSheet.create({
   refereeMessageBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(59, 130, 246, 0.15)',
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: 'rgba(59, 130, 246, 0.35)',
+    borderColor: '#BFDBFE',
     borderRadius: 8,
     padding: 8,
     gap: 8,
@@ -1465,12 +1472,12 @@ const styles = StyleSheet.create({
   refereeSender: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#60A5FA',
+    color: THEME.colors.teamA,
     textTransform: 'uppercase',
   },
   refereeMsgText: {
     fontSize: 10,
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
     marginTop: 1,
   },
   msgBubbleRow: {
@@ -1490,14 +1497,14 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#1F2937',
+    backgroundColor: THEME.colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   msgAvatarLetter: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
   msgBubbleCard: {
     borderRadius: 10,
@@ -1505,12 +1512,12 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   msgBubbleCardMine: {
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
   },
   msgBubbleCardRival: {
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
   },
   msgHeaderRow: {
     flexDirection: 'row',
@@ -1521,37 +1528,37 @@ const styles = StyleSheet.create({
   msgSenderName: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   msgSenderNameMine: {
-    color: '#00210C',
+    color: THEME.colors.textOnPrimary,
   },
   msgRolePill: {
     fontSize: 7,
     fontWeight: '700',
-    color: '#9CA3AF',
-    backgroundColor: 'rgba(0, 0, 0, 0.25)',
+    color: THEME.colors.textSecondary,
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
   },
   msgTimeText: {
     fontSize: 8,
-    color: '#6B7280',
+    color: THEME.colors.textMuted,
   },
   msgBodyText: {
     fontSize: 11,
-    color: '#E5E7EB',
+    color: THEME.colors.textPrimary,
     lineHeight: 15,
   },
   msgBodyTextMine: {
-    color: '#00210C',
+    color: THEME.colors.textOnPrimary,
     fontWeight: '600',
   },
   quickChipsBar: {
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.bgSurface,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)',
+    borderTopColor: THEME.colors.border,
     paddingVertical: 6,
   },
   quickChipsContent: {
@@ -1559,16 +1566,14 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chipBtn: {
-    backgroundColor: '#1F2937',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
   },
   chipBtnText: {
     fontSize: 10,
-    color: '#D1D5DB',
+    color: THEME.colors.primary,
     fontWeight: '700',
   },
   chatInputRow: {
@@ -1576,32 +1581,32 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
-    backgroundColor: '#10131A',
+    backgroundColor: THEME.colors.bgSurface,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: THEME.colors.border,
     gap: 8,
   },
   chatInputField: {
     flex: 1,
     height: 40,
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.cardElevated,
     borderRadius: 8,
     paddingHorizontal: 12,
-    color: '#F9FAFB',
-    fontSize: 11,
+    color: THEME.colors.textPrimary,
+    fontSize: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
   },
   sendMsgBtn: {
     width: 40,
     height: 40,
     borderRadius: 8,
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sendIconText: {
-    color: '#00210C',
+    color: THEME.colors.textOnPrimary,
     fontSize: 14,
     fontWeight: '900',
   },
@@ -1612,11 +1617,11 @@ const styles = StyleSheet.create({
   reporterDesignatedCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(245, 158, 11, 0.1)',
+    backgroundColor: THEME.colors.goldLight,
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
+    borderColor: THEME.colors.borderGold,
     gap: 10,
   },
   reporterTrophyIcon: {
@@ -1628,32 +1633,33 @@ const styles = StyleSheet.create({
   reporterBadgeTitle: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#FBBF24',
+    color: THEME.colors.goldDark,
     letterSpacing: 0.5,
   },
   reporterDescText: {
     fontSize: 10,
-    color: '#D1D5DB',
+    color: THEME.colors.textSecondary,
     marginTop: 2,
     lineHeight: 14,
   },
   reporterHighlight: {
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
     fontWeight: '800',
   },
 
   scoreReportCard: {
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: 12,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
     alignItems: 'center',
+    ...THEME.shadows.sm,
   },
   scoreReportCardTitle: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
     marginBottom: 10,
@@ -1671,7 +1677,7 @@ const styles = StyleSheet.create({
   stepperTeamName: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
     marginBottom: 8,
   },
   stepperControls: {
@@ -1680,45 +1686,45 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   stepBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#1F2937',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: THEME.colors.cardElevated,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: THEME.colors.border,
   },
   stepBtnText: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   stepValueAlpha: {
     fontSize: 28,
     fontWeight: '900',
-    color: '#00FF87',
+    color: THEME.colors.primary,
     minWidth: 28,
     textAlign: 'center',
   },
   stepValueBeta: {
     fontSize: 28,
     fontWeight: '900',
-    color: '#F59E0B',
+    color: THEME.colors.warning,
     minWidth: 28,
     textAlign: 'center',
   },
   stepperVs: {
     fontSize: 12,
     fontWeight: '900',
-    color: '#6B7280',
+    color: THEME.colors.textMuted,
     paddingHorizontal: 8,
   },
 
   winnerSectionHeader: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
@@ -1735,12 +1741,12 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   winnerBtnAlpha: {
-    backgroundColor: '#00FF87',
+    backgroundColor: THEME.colors.primary,
   },
   winnerBtnBeta: {
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.goldLight,
     borderWidth: 1,
-    borderColor: '#F59E0B',
+    borderColor: THEME.colors.warning,
   },
   winnerOutcomeIcon: {
     fontSize: 20,
@@ -1748,18 +1754,18 @@ const styles = StyleSheet.create({
   winnerOutcomeText: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#00210C',
+    color: THEME.colors.textOnPrimary,
     letterSpacing: 0.4,
   },
   winnerSubText: {
     fontSize: 9,
     fontWeight: '700',
-    color: 'rgba(0, 33, 12, 0.7)',
+    color: 'rgba(255, 255, 255, 0.85)',
   },
   drawOutcomeBtn: {
-    backgroundColor: '#161B22',
+    backgroundColor: THEME.colors.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: THEME.colors.border,
     paddingVertical: 12,
     borderRadius: 10,
     alignItems: 'center',
@@ -1767,18 +1773,18 @@ const styles = StyleSheet.create({
   drawOutcomeText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#D1D5DB',
+    color: THEME.colors.textPrimary,
     letterSpacing: 0.4,
   },
   closureNoticeBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(11, 14, 20, 0.6)',
+    backgroundColor: THEME.colors.cardElevated,
     borderRadius: 8,
     padding: 10,
     gap: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: THEME.colors.borderLight,
   },
   closureNoticeIcon: {
     fontSize: 14,
@@ -1786,7 +1792,7 @@ const styles = StyleSheet.create({
   closureNoticeText: {
     flex: 1,
     fontSize: 9,
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     lineHeight: 13,
   },
 
@@ -1795,7 +1801,7 @@ const styles = StyleSheet.create({
   // ==========================================
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(11, 14, 20, 0.85)',
+    backgroundColor: THEME.colors.overlay,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
@@ -1803,15 +1809,16 @@ const styles = StyleSheet.create({
   modalCard: {
     width: '100%',
     maxWidth: 380,
-    backgroundColor: '#161B22',
-    borderRadius: 14,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: 16,
     padding: 18,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: THEME.colors.border,
     gap: 12,
+    ...THEME.shadows.lg,
   },
   modalCardDispute: {
-    borderColor: 'rgba(245, 158, 11, 0.5)',
+    borderColor: THEME.colors.warning,
   },
   modalHeaderRow: {
     flexDirection: 'row',
@@ -1819,9 +1826,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '900',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   disputeModalTitleGroup: {
     flexDirection: 'row',
@@ -1832,27 +1839,27 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   modalTitleWarning: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '900',
-    color: '#FBBF24',
+    color: THEME.colors.goldDark,
   },
   modalCloseText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     padding: 4,
   },
   modalBodyText: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    lineHeight: 16,
+    fontSize: 12,
+    color: THEME.colors.textSecondary,
+    lineHeight: 17,
   },
   modalHighlightScore: {
-    color: '#00FF87',
+    color: THEME.colors.primary,
     fontWeight: '900',
   },
   modalSummaryPill: {
-    backgroundColor: '#1F2937',
+    backgroundColor: THEME.colors.cardElevated,
     padding: 8,
     borderRadius: 6,
     alignItems: 'center',
@@ -1860,18 +1867,18 @@ const styles = StyleSheet.create({
   modalSummaryPillText: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   disputeTextInput: {
-    backgroundColor: '#10131A',
+    backgroundColor: THEME.colors.cardElevated,
     borderRadius: 8,
     padding: 10,
-    color: '#F9FAFB',
-    fontSize: 11,
+    color: THEME.colors.textPrimary,
+    fontSize: 12,
     textAlignVertical: 'top',
     height: 80,
     borderWidth: 1,
-    borderColor: 'rgba(245, 158, 11, 0.3)',
+    borderColor: THEME.colors.borderGold,
   },
   modalActionsRow: {
     flexDirection: 'row',
@@ -1880,41 +1887,41 @@ const styles = StyleSheet.create({
   },
   modalCancelBtn: {
     flex: 1,
-    height: 42,
-    backgroundColor: '#1F2937',
-    borderRadius: 8,
+    height: 44,
+    backgroundColor: THEME.colors.cardElevated,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalCancelBtnText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '800',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   modalConfirmBtn: {
     flex: 1,
-    height: 42,
-    backgroundColor: '#00FF87',
-    borderRadius: 8,
+    height: 44,
+    backgroundColor: THEME.colors.primary,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalConfirmBtnText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '900',
-    color: '#00210C',
+    color: THEME.colors.textOnPrimary,
   },
   modalDisputeSubmitBtn: {
     flex: 1,
-    height: 42,
-    backgroundColor: '#F59E0B',
-    borderRadius: 8,
+    height: 44,
+    backgroundColor: THEME.colors.warning,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalDisputeSubmitText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: '900',
-    color: '#1F2937',
+    color: '#FFFFFF',
   },
 });

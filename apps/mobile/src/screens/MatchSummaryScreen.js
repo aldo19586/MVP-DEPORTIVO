@@ -55,8 +55,8 @@ export default function MatchSummaryScreen({ match, user, reviewResult, onBackTo
       case 'win':
         return {
           title: '¡VICTORIA!',
-          accentColor: '#00FF87', // Neon Pitch
-          haloColor: 'rgba(0, 255, 135, 0.22)',
+          accentColor: THEME.colors.primary,
+          haloColor: 'rgba(15, 92, 51, 0.12)',
           icon: '🏆',
           badgeText: 'Acta Validada ✓',
           statusLabel: 'Ganador',
@@ -68,8 +68,8 @@ export default function MatchSummaryScreen({ match, user, reviewResult, onBackTo
       case 'draw':
         return {
           title: '¡EMPATE!',
-          accentColor: '#FFD166', // Warm Gold / Yellow
-          haloColor: 'rgba(255, 209, 102, 0.22)',
+          accentColor: THEME.colors.warning,
+          haloColor: 'rgba(217, 119, 6, 0.12)',
           icon: '🤝',
           badgeText: 'Acta Paritaria ✓',
           statusLabel: 'Empate',
@@ -82,8 +82,8 @@ export default function MatchSummaryScreen({ match, user, reviewResult, onBackTo
       default:
         return {
           title: 'DERROTA',
-          accentColor: '#FF6B6B', // Coral Red
-          haloColor: 'rgba(255, 107, 107, 0.22)',
+          accentColor: THEME.colors.danger,
+          haloColor: 'rgba(220, 38, 38, 0.12)',
           icon: '🛡️',
           badgeText: 'Acta Registrada ✓',
           statusLabel: 'Derrota',
@@ -207,7 +207,7 @@ export default function MatchSummaryScreen({ match, user, reviewResult, onBackTo
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0B0E14" />
+      <StatusBar barStyle="dark-content" backgroundColor={THEME.colors.bgCanvas} />
 
       {/* Halo atmosférico dinámico según el desenlace */}
       <View
@@ -663,7 +663,7 @@ export default function MatchSummaryScreen({ match, user, reviewResult, onBackTo
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0B0E14', // Surface Lowest (Obsidian Pitch)
+    backgroundColor: THEME.colors.bgCanvas,
   },
   ambientGlow: {
     position: 'absolute',
@@ -672,7 +672,7 @@ const styles = StyleSheet.create({
     width: 340,
     height: 300,
     borderRadius: 170,
-    opacity: 0.85,
+    opacity: 0.7,
     zIndex: -1,
   },
   topBar: {
@@ -689,13 +689,13 @@ const styles = StyleSheet.create({
   brandTag: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#00FF87',
+    color: THEME.colors.primary,
     letterSpacing: 1.5,
   },
   brandSubtitle: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
     letterSpacing: 0.3,
   },
   headerRight: {
@@ -705,12 +705,12 @@ const styles = StyleSheet.create({
   matchStatusPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#191C22',
+    backgroundColor: THEME.colors.cardBg,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: THEME.radius.pill,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
     gap: 6,
   },
   pulsingDot: {
@@ -721,7 +721,7 @@ const styles = StyleSheet.create({
   matchStatusText: {
     fontSize: 10,
     fontWeight: '800',
-    color: '#B9CBB9',
+    color: THEME.colors.textSecondary,
     letterSpacing: 0.6,
   },
   scrollContent: {
@@ -748,7 +748,7 @@ const styles = StyleSheet.create({
   refereeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#7DFFA2',
+    color: THEME.colors.primary,
     letterSpacing: 0.2,
   },
   trophyEmblemWrapper: {
@@ -767,11 +767,12 @@ const styles = StyleSheet.create({
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#191C22',
+    backgroundColor: THEME.colors.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm,
   },
   trophyIcon: {
     fontSize: 32,
@@ -789,7 +790,7 @@ const styles = StyleSheet.create({
   trophyStarText: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#0B0E14',
+    color: '#FFFFFF',
   },
   outcomeTitle: {
     fontSize: 32,
@@ -800,7 +801,7 @@ const styles = StyleSheet.create({
   },
   matchCategorySubtitle: {
     fontSize: 12,
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     marginTop: 2,
     marginBottom: 12,
     textAlign: 'center',
@@ -809,15 +810,16 @@ const styles = StyleSheet.create({
   /* MARCADOR */
   scoreboardCard: {
     width: '100%',
-    backgroundColor: '#191C22', // Surface Low
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: THEME.radius.lg,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    ...THEME.shadows.sm,
   },
   teamColumnLeft: {
     flex: 1,
@@ -838,20 +840,20 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#1D2026',
+    backgroundColor: THEME.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
   },
   teamBadgeAlpha: {
-    borderColor: 'rgba(59, 130, 246, 0.4)',
+    borderColor: 'rgba(37, 99, 235, 0.35)',
   },
   teamBadgeBeta: {
-    borderColor: 'rgba(239, 68, 68, 0.4)',
+    borderColor: 'rgba(220, 38, 38, 0.35)',
   },
   teamInitialsText: {
     fontSize: 14,
     fontWeight: '900',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   teamMetaColLeft: {
     flex: 1,
@@ -874,7 +876,7 @@ const styles = StyleSheet.create({
   teamNameText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
     flexShrink: 1,
   },
   winnerMiniCheck: {
@@ -890,36 +892,37 @@ const styles = StyleSheet.create({
   scorePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0B0E14',
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
     gap: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: THEME.colors.border,
   },
   scoreNumText: {
     fontSize: 24,
     fontWeight: '900',
   },
   scoreNumMuted: {
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   scoreDivider: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#6B7280',
+    color: THEME.colors.textMuted,
     paddingBottom: 2,
   },
 
   /* CONTENEDOR DE TARJETAS COMÚN */
   cardContainer: {
-    backgroundColor: '#191C22', // Surface Low
+    backgroundColor: THEME.colors.cardBg,
     borderRadius: THEME.radius.lg,
     padding: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
     gap: 12,
+    ...THEME.shadows.sm,
   },
   cardHeaderRow: {
     flexDirection: 'row',
@@ -935,7 +938,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 6,
-    backgroundColor: '#272A31',
+    backgroundColor: THEME.colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -945,27 +948,27 @@ const styles = StyleSheet.create({
   cardTitleText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
     letterSpacing: 0.4,
   },
   glickoPill: {
-    backgroundColor: '#1D2026',
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: THEME.colors.border,
   },
   glickoPillText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#B9CBB9',
+    color: THEME.colors.textSecondary,
     letterSpacing: 0.5,
   },
 
   /* GLOWING DELTA BANNER */
   deltaDisplayBanner: {
-    backgroundColor: '#0B0E14',
+    backgroundColor: THEME.colors.cardElevated,
     borderRadius: THEME.radius.md,
     paddingVertical: 14,
     alignItems: 'center',
@@ -973,7 +976,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: THEME.colors.borderLight,
   },
   deltaGlowCenter: {
     position: 'absolute',
@@ -981,7 +984,7 @@ const styles = StyleSheet.create({
     width: 140,
     height: 70,
     borderRadius: 35,
-    opacity: 0.6,
+    opacity: 0.4,
   },
   deltaValueRow: {
     flexDirection: 'row',
@@ -1001,7 +1004,7 @@ const styles = StyleSheet.create({
   deltaTransitionSub: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     marginTop: 2,
   },
 
@@ -1023,16 +1026,16 @@ const styles = StyleSheet.create({
   currentTierHighlight: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   tierArrowIcon: {
     fontSize: 11,
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
   nextTierDimmed: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   rankPercentText: {
     fontSize: 12,
@@ -1042,7 +1045,7 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#1D2026',
+    backgroundColor: THEME.colors.borderLight,
     overflow: 'hidden',
   },
   progressBarFill: {
@@ -1055,12 +1058,12 @@ const styles = StyleSheet.create({
   },
   progressBaseText: {
     fontSize: 10,
-    color: '#6B7280',
+    color: THEME.colors.textMuted,
     fontWeight: '600',
   },
   progressRemainingText: {
     fontSize: 10,
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
     fontWeight: '700',
   },
 
@@ -1073,10 +1076,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#1D2026',
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: THEME.radius.sm,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderLight,
   },
   formulaLeftCol: {
     flexDirection: 'row',
@@ -1090,7 +1095,7 @@ const styles = StyleSheet.create({
   formulaLabelText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#E1E2EB',
+    color: THEME.colors.textPrimary,
     flexShrink: 1,
   },
   formulaPtsVal: {
@@ -1114,12 +1119,12 @@ const styles = StyleSheet.create({
   mvpRatingScore: {
     fontSize: 11,
     fontWeight: '900',
-    color: '#0B0E14',
+    color: '#FFFFFF',
   },
   mvpRatingTag: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#0B0E14',
+    color: '#FFFFFF',
   },
   playerSpotlightRow: {
     flexDirection: 'row',
@@ -1133,7 +1138,7 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: 12,
     overflow: 'hidden',
-    backgroundColor: '#272A31',
+    backgroundColor: THEME.colors.cardElevated,
   },
   playerAvatarImg: {
     width: '100%',
@@ -1143,7 +1148,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 2,
     right: 2,
-    backgroundColor: '#0B0E14',
+    backgroundColor: THEME.colors.primary,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
@@ -1151,7 +1156,7 @@ const styles = StyleSheet.create({
   jerseyNumText: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#00FF87',
+    color: '#FFFFFF',
   },
   playerInfoCol: {
     flex: 1,
@@ -1160,11 +1165,11 @@ const styles = StyleSheet.create({
   playerNameText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   playerRoleText: {
     fontSize: 11,
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   consensusVoteRow: {
     flexDirection: 'row',
@@ -1178,7 +1183,7 @@ const styles = StyleSheet.create({
   voteBoxText: {
     fontSize: 10,
     fontWeight: '600',
-    color: '#7DFFA2',
+    color: THEME.colors.primary,
     flexShrink: 1,
   },
   mvpStatsGrid: {
@@ -1188,28 +1193,28 @@ const styles = StyleSheet.create({
   },
   mvpStatTile: {
     flex: 1,
-    backgroundColor: '#0B0E14',
+    backgroundColor: THEME.colors.cardElevated,
     paddingVertical: 8,
     borderRadius: 8,
     alignItems: 'center',
     gap: 2,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: THEME.colors.borderLight,
   },
   mvpStatValue: {
     fontSize: 15,
     fontWeight: '900',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   mvpStatLabel: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#849585',
+    color: THEME.colors.textSecondary,
   },
 
   /* RECOMPENSAS DEL MATCH */
   claimedBadge: {
-    backgroundColor: 'rgba(0, 255, 135, 0.12)',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 4,
@@ -1217,7 +1222,7 @@ const styles = StyleSheet.create({
   claimedBadgeText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#00FF87',
+    color: THEME.colors.primary,
     letterSpacing: 0.6,
   },
   rewardsList: {
@@ -1226,8 +1231,10 @@ const styles = StyleSheet.create({
   rewardTile: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1D2026',
+    backgroundColor: THEME.colors.cardElevated,
     borderRadius: THEME.radius.sm,
+    borderWidth: 1,
+    borderColor: THEME.colors.borderLight,
     padding: 10,
     gap: 12,
   },
@@ -1235,7 +1242,9 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 8,
-    backgroundColor: '#272A31',
+    backgroundColor: THEME.colors.bgSurface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1254,10 +1263,10 @@ const styles = StyleSheet.create({
   rewardTitleText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
   },
   rewardBonusChip: {
-    backgroundColor: 'rgba(0, 255, 135, 0.15)',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 3,
@@ -1265,32 +1274,32 @@ const styles = StyleSheet.create({
   rewardBonusChipText: {
     fontSize: 9,
     fontWeight: '800',
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
   rewardSubText: {
     fontSize: 10,
-    color: '#9CA3AF',
+    color: THEME.colors.textSecondary,
   },
   levelProgressTag: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#7DFFA2',
+    color: THEME.colors.primary,
   },
   levelTrack: {
     width: '100%',
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#0B0E14',
+    backgroundColor: THEME.colors.borderLight,
     overflow: 'hidden',
     marginTop: 4,
   },
   levelFill: {
     height: '100%',
-    backgroundColor: '#7DFFA2',
+    backgroundColor: THEME.colors.primary,
     borderRadius: 3,
   },
   newBadgePill: {
-    backgroundColor: '#0B0E14',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 3,
@@ -1298,7 +1307,7 @@ const styles = StyleSheet.create({
   newBadgePillText: {
     fontSize: 9,
     fontWeight: '900',
-    color: '#00FF87',
+    color: THEME.colors.primary,
   },
 
   /* CTAS & ACCIONES */
@@ -1313,33 +1322,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    shadowColor: '#00FF87',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 10,
-    elevation: 4,
+    ...THEME.shadows.md,
   },
   primaryCtaText: {
     fontSize: 13,
     fontWeight: '900',
-    color: '#00210B',
+    color: '#FFFFFF',
     letterSpacing: 0.8,
   },
   primaryCtaArrow: {
     fontSize: 15,
     fontWeight: '900',
-    color: '#00210B',
+    color: '#FFFFFF',
   },
   secondaryCtaBtn: {
     height: 48,
     borderRadius: THEME.radius.md,
-    backgroundColor: '#272A31',
+    backgroundColor: THEME.colors.cardBg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm,
   },
   secondaryCtaIcon: {
     fontSize: 14,
@@ -1347,7 +1353,7 @@ const styles = StyleSheet.create({
   secondaryCtaText: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#F9FAFB',
+    color: THEME.colors.textPrimary,
     letterSpacing: 0.5,
   },
   disputeLinkRow: {
@@ -1362,11 +1368,11 @@ const styles = StyleSheet.create({
   },
   disputePromptText: {
     fontSize: 11,
-    color: '#849585',
+    color: THEME.colors.textSecondary,
     textAlign: 'center',
   },
   disputeUnderlineText: {
-    color: '#B9CBB9',
+    color: THEME.colors.textPrimary,
     textDecorationLine: 'underline',
     fontWeight: '700',
   },

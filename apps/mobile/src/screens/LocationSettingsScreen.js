@@ -650,7 +650,7 @@ export default function LocationSettingsScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: THEME.colors.bgSurface,
+    backgroundColor: THEME.colors.bgCanvas,
   },
   topHeader: {
     flexDirection: 'row',
@@ -658,9 +658,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgCanvas,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.06)',
+    borderBottomColor: THEME.colors.border,
   },
   headerLeftRow: {
     flexDirection: 'row',
@@ -739,12 +739,12 @@ const styles = StyleSheet.create({
 
   // CARDS
   sectionCard: {
-    backgroundColor: THEME.colors.surfaceLow,
+    backgroundColor: THEME.colors.bgSurface,
     borderRadius: 16,
     padding: 15,
     gap: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: THEME.colors.border,
   },
   gpsHeaderRow: {
     flexDirection: 'row',
@@ -845,7 +845,7 @@ const styles = StyleSheet.create({
     backgroundColor: THEME.colors.gold,
   },
   precisionText: {
-    color: '#F1FFEF',
+    color: THEME.colors.textPrimary,
     fontSize: 11,
     fontWeight: '700',
   },

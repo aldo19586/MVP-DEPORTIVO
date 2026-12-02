@@ -8,28 +8,32 @@ import {
   ScrollView,
   SafeAreaView,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
-  Image
+  Image,
+  StatusBar,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '../services/api';
 import { storage } from '../services/storage';
 import { THEME } from '../theme';
+import Toast from '../components/Toast';
+import BottomSheet from '../components/BottomSheet';
 
 const POSITIONS = [
-  { id: 'Delantero', code: 'DEL', tag: 'DEL / Delantero Centro (ST)', sub: 'Definición y Ataque' },
+  { id: 'Delantero', code: 'DEL', tag: 'DEL / Delantero (ST)', sub: 'Definición y Ataque' },
   { id: 'Mediocampista', code: 'MED', tag: 'MED / Mediocampista (CAM)', sub: 'Creación y Visión' },
-  { id: 'Defensa', code: 'DEF', tag: 'DEF / Defensa Central (CB)', sub: 'Marca y Cobertura' },
-  { id: 'Portero', code: 'POR', tag: 'POR / Guardameta (GK)', sub: 'Reflejos y Arco' }
+  { id: 'Defensa', code: 'DEF', tag: 'DEF / Defensa (CB)', sub: 'Marca y Cobertura' },
+  { id: 'Portero', code: 'POR', tag: 'POR / Guardameta (GK)', sub: 'Reflejos y Arco' },
 ];
 
 const VARIANTS = ['Extremo Izq', 'Pivote Defensivo', 'Lateral Ofensivo', 'Segundo Delantero'];
 
 export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCancel }) {
-  const [avatarUri, setAvatarUri] = useState(user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150');
+  const [avatarUri, setAvatarUri] = useState(
+    user?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'
+  );
   const [age, setAge] = useState(user?.age ? String(user.age) : '24');
   const [weight, setWeight] = useState(user?.weight ? String(user.weight) : '74.5');
   const [height, setHeight] = useState(user?.height ? String(user.height) : '178');
@@ -40,14 +44,23 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
   const [reference, setReference] = useState(user?.reference || '');
   const [loading, setLoading] = useState(false);
 
-  const selectedPosObj = POSITIONS.find(p => p.id === position || p.code === position) || POSITIONS[1];
+  const [errors, setErrors] = useState({});
+  const [helpVisible, setHelpVisible] = useState(false);
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
+
+  const showToast = (message, type = 'info') => {
+    setToast({ visible: true, message, type });
+  };
+
+  const selectedPosObj =
+    POSITIONS.find((p) => p.id === position || p.code === position) || POSITIONS[1];
 
   const handlePickAvatar = async () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        Alert.alert('Permiso requerido', 'Se necesita acceso a la galería para cambiar tu foto deportiva.');
+        showToast('Se necesita acceso a la galería para cambiar tu foto.', 'warning');
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -58,38 +71,52 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
       });
       if (!res.canceled && res.assets && res.assets[0]?.uri) {
         setAvatarUri(res.assets[0].uri);
+        showToast('Foto de perfil actualizada', 'success');
       }
     } catch (e) {
       console.warn('Error seleccionando foto:', e);
+      showToast('No se pudo abrir la galería.', 'error');
     }
   };
 
   const handleHelp = () => {
-    try { Haptics.selectionAsync(); } catch {}
-    Alert.alert(
-      'Ficha Técnica Oficial',
-      'Configura tus datos físicos reales. El sistema utilizará tu estatura, peso, posición y distrito para emparejarte en partidos equilibrados y justos de tu nivel en Lima.'
-    );
+    try {
+      Haptics.selectionAsync();
+    } catch {}
+    setHelpVisible(true);
+  };
+
+  const clearFieldError = (field) => {
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: null }));
+    }
   };
 
   const handleContinue = async () => {
-    if (!district || district.trim().length < 2) {
-      Alert.alert('Distrito requerido', 'Ingresa el distrito donde sueles jugar.');
-      return;
-    }
+    const nextErrors = {};
     const numAge = parseInt(age, 10);
-    if (isNaN(numAge) || numAge < 12 || numAge > 75) {
-      Alert.alert('Edad requerida', 'Ingresa una edad válida (entre 12 y 75 años).');
-      return;
-    }
     const numWeight = parseFloat(weight);
-    if (isNaN(numWeight) || numWeight < 35 || numWeight > 160) {
-      Alert.alert('Peso requerido', 'Ingresa un peso válido en kg (entre 35 y 160 kg).');
-      return;
-    }
     const numHeight = parseInt(height, 10);
+
     if (isNaN(numHeight) || numHeight < 120 || numHeight > 230) {
-      Alert.alert('Estatura requerida', 'Ingresa una estatura válida en cm (entre 120 y 230 cm).');
+      nextErrors.height = 'Ingresa una estatura válida (120 - 230 cm).';
+    }
+    if (isNaN(numWeight) || numWeight < 35 || numWeight > 160) {
+      nextErrors.weight = 'Ingresa un peso válido (35 - 160 kg).';
+    }
+    if (isNaN(numAge) || numAge < 12 || numAge > 75) {
+      nextErrors.age = 'Edad entre 12 y 75 años.';
+    }
+    if (!district || district.trim().length < 2) {
+      nextErrors.district = 'Ingresa el distrito donde sueles jugar.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      } catch {}
+      showToast('Revisa los campos marcados antes de continuar.', 'error');
       return;
     }
 
@@ -107,7 +134,7 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
         department: user?.department || 'Lima',
         district: district.trim(),
         country: user?.country || 'Perú',
-        primarySport: 'futbol'
+        primarySport: 'futbol',
       });
 
       const updatedUser = res.user || {
@@ -119,7 +146,7 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
         position: selectedPosObj.code,
         district: district.trim(),
         reference: reference.trim(),
-        hasCompletedProfile: true
+        hasCompletedProfile: true,
       };
 
       await storage.saveUserSession(updatedUser);
@@ -130,7 +157,7 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
       }
     } catch (err) {
       console.error('[BIOMETRICS] Error guardando:', err);
-      Alert.alert('Error', err.message || 'No se pudo guardar la ficha técnica.');
+      showToast(err.message || 'No se pudo guardar la ficha técnica.', 'error');
     } finally {
       setLoading(false);
     }
@@ -138,29 +165,30 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
 
   return (
     <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor={THEME.colors.bgCanvas} />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
       >
-        {/* Top HUD Navigation Bar */}
+        {/* Top Navigation Bar */}
         <View style={styles.topHeader}>
           {onCancel ? (
             <TouchableOpacity
               style={styles.circleBtn}
               onPress={onCancel}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityLabel="Volver atrás"
             >
               <Text style={styles.circleBtnText}>←</Text>
             </TouchableOpacity>
           ) : (
-            <View style={{ width: 38 }} />
+            <View style={{ width: 44 }} />
           )}
 
-          {/* Stepper Pill Track */}
           <View style={styles.stepperContainer}>
             <View style={styles.stepperRow}>
               <View style={styles.activeDot} />
-              <Text style={styles.stepperLabel}>PASO 1 DE 2: CALIBRACIÓN FÍSICA</Text>
+              <Text style={styles.stepperLabel}>PASO 1 DE 2 • CALIBRACIÓN FÍSICA</Text>
             </View>
             <View style={styles.stepBars}>
               <View style={[styles.stepBar, styles.stepBarActive]} />
@@ -171,6 +199,7 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
           <TouchableOpacity
             style={styles.circleBtn}
             onPress={handleHelp}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             accessibilityLabel="Ayuda"
           >
             <Text style={styles.circleBtnText}>?</Text>
@@ -190,14 +219,13 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
             </View>
             <Text style={styles.mainTitle}>Calibra tu Perfil</Text>
             <Text style={styles.subtitle}>
-              Configura tus parámetros biométricos y zona de juego para calibrar tu matchmaking y estadísticas VAR-Lite.
+              Configura tus datos biométricos y zona de juego para emparejarte en partidos equilibrados.
             </Text>
           </View>
 
-          {/* Player Tactical Avatar Module */}
+          {/* Player Avatar Card */}
           <View style={styles.avatarSection}>
             <View style={styles.avatarWrapper}>
-              <View style={styles.avatarGlow} />
               <View style={styles.avatarFrame}>
                 <Image source={{ uri: avatarUri }} style={styles.avatarImg} />
                 <View style={styles.dorsalOverlay}>
@@ -209,6 +237,8 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
                 style={styles.cameraBtn}
                 onPress={handlePickAvatar}
                 activeOpacity={0.85}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityLabel="Cambiar foto de perfil"
               >
                 <Text style={styles.cameraIcon}>📷</Text>
               </TouchableOpacity>
@@ -223,8 +253,8 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
           </View>
 
           {/* Tactical Field & Position Selector */}
-          <View style={styles.tacticalCard}>
-            <View style={styles.tacticalCardHeader}>
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
               <View>
                 <Text style={styles.cardSuperLabel}>ZONA TÁCTICA</Text>
                 <Text style={styles.cardTitle}>Posición en Cancha</Text>
@@ -236,81 +266,35 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
 
             {/* Interactive Mini Pitch */}
             <View style={styles.miniPitch}>
-              {/* Líneas tácticas de cancha */}
               <View style={styles.pitchCenterCircle} />
               <View style={styles.pitchHalfLine} />
 
-              {/* 4 Nodos tácticos interactivos */}
               <View style={styles.pitchNodesContainer}>
-                {/* DEL */}
-                <TouchableOpacity
-                  style={[
-                    styles.pitchNode,
-                    selectedPosObj.code === 'DEL' && styles.pitchNodeActive
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setPosition('Delantero');
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <View style={[styles.nodeDot, selectedPosObj.code === 'DEL' && styles.nodeDotActive]} />
-                  <Text style={[styles.nodeText, selectedPosObj.code === 'DEL' && styles.nodeTextActive]}>DEL</Text>
-                </TouchableOpacity>
-
-                {/* MED */}
-                <TouchableOpacity
-                  style={[
-                    styles.pitchNode,
-                    selectedPosObj.code === 'MED' && styles.pitchNodeActive
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setPosition('Mediocampista');
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <View style={[styles.nodeDot, selectedPosObj.code === 'MED' && styles.nodeDotActive]} />
-                  <Text style={[styles.nodeText, selectedPosObj.code === 'MED' && styles.nodeTextActive]}>MED</Text>
-                </TouchableOpacity>
-
-                {/* DEF */}
-                <TouchableOpacity
-                  style={[
-                    styles.pitchNode,
-                    selectedPosObj.code === 'DEF' && styles.pitchNodeActive
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setPosition('Defensa');
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <View style={[styles.nodeDot, selectedPosObj.code === 'DEF' && styles.nodeDotActive]} />
-                  <Text style={[styles.nodeText, selectedPosObj.code === 'DEF' && styles.nodeTextActive]}>DEF</Text>
-                </TouchableOpacity>
-
-                {/* POR */}
-                <TouchableOpacity
-                  style={[
-                    styles.pitchNode,
-                    selectedPosObj.code === 'POR' && styles.pitchNodeActive
-                  ]}
-                  onPress={() => {
-                    Haptics.selectionAsync();
-                    setPosition('Portero');
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <View style={[styles.nodeDot, selectedPosObj.code === 'POR' && styles.nodeDotActive]} />
-                  <Text style={[styles.nodeText, selectedPosObj.code === 'POR' && styles.nodeTextActive]}>POR</Text>
-                </TouchableOpacity>
+                {POSITIONS.map((pos) => {
+                  const isActive = selectedPosObj.code === pos.code;
+                  return (
+                    <TouchableOpacity
+                      key={pos.code}
+                      style={[styles.pitchNode, isActive && styles.pitchNodeActive]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setPosition(pos.id);
+                      }}
+                      activeOpacity={0.82}
+                    >
+                      <View style={[styles.nodeDot, isActive && styles.nodeDotActive]} />
+                      <Text style={[styles.nodeText, isActive && styles.nodeTextActive]}>
+                        {pos.code}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
 
             {/* Variantes secundarias */}
             <View style={styles.variantsSection}>
-              <Text style={styles.variantsLabel}>VARIANTES SECUNDARIAS:</Text>
+              <Text style={styles.variantsLabel}>VARIANTES SECUNDARIAS</Text>
               <View style={styles.variantsRow}>
                 {VARIANTS.map((v) => {
                   const isSel = selectedVariant === v;
@@ -322,9 +306,11 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
                         Haptics.selectionAsync();
                         setSelectedVariant(v);
                       }}
-                      activeOpacity={0.8}
+                      activeOpacity={0.82}
                     >
-                      <Text style={[styles.variantText, isSel && styles.variantTextActive]}>{v}</Text>
+                      <Text style={[styles.variantText, isSel && styles.variantTextActive]}>
+                        {v}
+                      </Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -332,11 +318,11 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
             </View>
           </View>
 
-          {/* Physical Biometrics Modules (Altura & Peso) */}
+          {/* Physical Biometrics Modules */}
           <View style={styles.biometricsStack}>
             {/* Altura */}
-            <View style={styles.bioCard}>
-              <View style={styles.bioCardHeader}>
+            <View style={[styles.card, errors.height && styles.cardError]}>
+              <View style={styles.cardHeader}>
                 <View style={styles.bioTitleRow}>
                   <Text style={styles.bioIcon}>↕</Text>
                   <Text style={styles.bioLabel}>ALTURA</Text>
@@ -351,32 +337,40 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
                   <TextInput
                     style={styles.giantValueInput}
                     value={height}
-                    onChangeText={setHeight}
+                    onChangeText={(val) => {
+                      setHeight(val);
+                      clearFieldError('height');
+                    }}
                     keyboardType="numeric"
+                    returnKeyType="next"
                     maxLength={3}
+                    placeholder="178"
+                    placeholderTextColor={THEME.colors.textMuted}
                   />
                   <Text style={styles.unitText}>cm</Text>
                 </View>
-                <Text style={styles.rangeSub}>Rango Pro: 165 - 195 cm</Text>
+                <Text style={styles.rangeSub}>Rango: 165 - 195 cm</Text>
               </View>
+
+              {errors.height ? <Text style={styles.errorText}>{errors.height}</Text> : null}
 
               <View style={styles.metricGuideRow}>
                 <Text style={styles.metricGuideText}>150 cm</Text>
-                <Text style={styles.metricGuideHighlight}>Media 176</Text>
+                <Text style={styles.metricGuideHighlight}>Media 176 cm</Text>
                 <Text style={styles.metricGuideText}>210 cm</Text>
               </View>
             </View>
 
             {/* Peso */}
-            <View style={styles.bioCard}>
-              <View style={styles.bioCardHeader}>
+            <View style={[styles.card, errors.weight && styles.cardError]}>
+              <View style={styles.cardHeader}>
                 <View style={styles.bioTitleRow}>
                   <Text style={styles.bioIcon}>⚖️</Text>
                   <Text style={styles.bioLabel}>PESO CORPORAL</Text>
                 </View>
-                <View style={styles.percentilBadgeGreen}>
+                <View style={styles.percentilBadge}>
                   <View style={styles.dotGreen} />
-                  <Text style={styles.percentilTextGreen}>IMC 23.5 • Óptimo</Text>
+                  <Text style={styles.percentilText}>IMC Óptimo</Text>
                 </View>
               </View>
 
@@ -385,14 +379,22 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
                   <TextInput
                     style={styles.giantValueInput}
                     value={weight}
-                    onChangeText={setWeight}
+                    onChangeText={(val) => {
+                      setWeight(val);
+                      clearFieldError('weight');
+                    }}
                     keyboardType="numeric"
+                    returnKeyType="next"
                     maxLength={5}
+                    placeholder="74.5"
+                    placeholderTextColor={THEME.colors.textMuted}
                   />
                   <Text style={styles.unitText}>kg</Text>
                 </View>
                 <Text style={styles.rangeSub}>Ratio Fuerza: 1.18x</Text>
               </View>
+
+              {errors.weight ? <Text style={styles.errorText}>{errors.weight}</Text> : null}
 
               <View style={styles.metricGuideRow}>
                 <Text style={styles.metricGuideText}>55 kg</Text>
@@ -402,111 +404,143 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
             </View>
 
             {/* Edad & Zona en Lima */}
-            <View style={styles.bioCard}>
-              <View style={styles.bioCardHeader}>
+            <View style={styles.card}>
+              <View style={styles.cardHeader}>
                 <View style={styles.bioTitleRow}>
-                  <Text style={styles.bioIcon}>🎂</Text>
+                  <Text style={styles.bioIcon}>📍</Text>
                   <Text style={styles.bioLabel}>EDAD & UBICACIÓN</Text>
                 </View>
               </View>
 
               <View style={styles.fieldsGrid}>
-                <View style={{ width: 80 }}>
+                <View style={{ width: 88 }}>
                   <Text style={styles.subInputLabel}>EDAD</Text>
                   <TextInput
-                    style={styles.compactInput}
+                    style={[styles.compactInput, errors.age && styles.inputError]}
                     value={age}
-                    onChangeText={setAge}
+                    onChangeText={(val) => {
+                      setAge(val);
+                      clearFieldError('age');
+                    }}
                     keyboardType="numeric"
+                    returnKeyType="next"
                     maxLength={2}
                     placeholder="24"
-                    placeholderTextColor={THEME.colors.outline}
+                    placeholderTextColor={THEME.colors.textMuted}
                   />
                 </View>
 
                 <View style={{ flex: 1 }}>
                   <Text style={styles.subInputLabel}>DISTRITO EN LIMA</Text>
                   <TextInput
-                    style={styles.compactInput}
+                    style={[styles.compactInput, errors.district && styles.inputError]}
                     value={district}
-                    onChangeText={setDistrict}
+                    onChangeText={(val) => {
+                      setDistrict(val);
+                      clearFieldError('district');
+                    }}
+                    returnKeyType="next"
                     placeholder="Ej. Surco, Lima"
-                    placeholderTextColor={THEME.colors.outline}
+                    placeholderTextColor={THEME.colors.textMuted}
                   />
                 </View>
               </View>
 
-              <View style={{ marginTop: 8 }}>
-                <Text style={styles.subInputLabel}>REFERENCIA O CANCHA HABITUAL (OPCIONAL)</Text>
+              {errors.age ? <Text style={styles.errorText}>{errors.age}</Text> : null}
+              {errors.district ? <Text style={styles.errorText}>{errors.district}</Text> : null}
+
+              <View style={{ marginTop: THEME.spacing.xs }}>
+                <Text style={styles.subInputLabel}>
+                  REFERENCIA O CANCHA HABITUAL (OPCIONAL)
+                </Text>
                 <TextInput
                   style={styles.compactInput}
                   value={reference}
                   onChangeText={setReference}
+                  returnKeyType="done"
                   placeholder="Ej. Cerca al Bonilla / Jockey"
-                  placeholderTextColor={THEME.colors.outline}
+                  placeholderTextColor={THEME.colors.textMuted}
                 />
               </View>
             </View>
           </View>
 
           {/* Dominant Foot Selector */}
-          <View style={styles.tacticalCard}>
-            <View style={styles.tacticalCardHeader}>
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
               <View style={styles.bioTitleRow}>
                 <Text style={styles.bioIcon}>⚽</Text>
                 <Text style={styles.cardTitle}>Pierna Hábil</Text>
               </View>
-              <View style={styles.tagBadgeSmall}>
-                <Text style={styles.tagBadgeSmallText}>Ambidextro (+5% Var)</Text>
+              <View style={styles.percentilBadge}>
+                <Text style={styles.percentilText}>Perfil Técnico</Text>
               </View>
             </View>
 
             <View style={styles.footSelectorRow}>
               <TouchableOpacity
-                style={[
-                  styles.footBtn,
-                  dominantFoot === 'right' && styles.footBtnActive
-                ]}
+                style={[styles.footBtn, dominantFoot === 'right' && styles.footBtnActive]}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setDominantFoot('right');
                 }}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.footArrow, dominantFoot === 'right' && styles.footArrowActive]}>➔</Text>
-                <Text style={[styles.footBtnText, dominantFoot === 'right' && styles.footBtnTextActive]}>
+                <Text
+                  style={[
+                    styles.footArrow,
+                    dominantFoot === 'right' && styles.footArrowActive,
+                  ]}
+                >
+                  ➔
+                </Text>
+                <Text
+                  style={[
+                    styles.footBtnText,
+                    dominantFoot === 'right' && styles.footBtnTextActive,
+                  ]}
+                >
                   DIESTRO (Der)
                 </Text>
               </TouchableOpacity>
 
               <TouchableOpacity
-                style={[
-                  styles.footBtn,
-                  dominantFoot === 'left' && styles.footBtnActive
-                ]}
+                style={[styles.footBtn, dominantFoot === 'left' && styles.footBtnActive]}
                 onPress={() => {
                   Haptics.selectionAsync();
                   setDominantFoot('left');
                 }}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.footArrow, dominantFoot === 'left' && styles.footArrowActive]}>←</Text>
-                <Text style={[styles.footBtnText, dominantFoot === 'left' && styles.footBtnTextActive]}>
+                <Text
+                  style={[
+                    styles.footArrow,
+                    dominantFoot === 'left' && styles.footArrowActive,
+                  ]}
+                >
+                  ←
+                </Text>
+                <Text
+                  style={[
+                    styles.footBtnText,
+                    dominantFoot === 'left' && styles.footBtnTextActive,
+                  ]}
+                >
                   ZURDO (Izq)
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Bottom Tactical Call To Action */}
+          {/* Bottom Call To Action (Thumb Zone) */}
           <TouchableOpacity
-            style={styles.continueBtn}
+            style={[styles.continueBtn, loading && { opacity: 0.7 }]}
             onPress={handleContinue}
             disabled={loading}
             activeOpacity={0.88}
           >
             {loading ? (
-              <ActivityIndicator color={THEME.colors.surfaceLowest} />
+              <ActivityIndicator color={THEME.colors.textOnPrimary} />
             ) : (
               <View style={styles.continueInner}>
                 <Text style={styles.continueText}>CONTINUAR AL TEST TÁCTICO</Text>
@@ -523,6 +557,32 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      {/* Bottom Sheet de Ayuda */}
+      <BottomSheet
+        visible={helpVisible}
+        onClose={() => setHelpVisible(false)}
+        title="Ficha Técnica Oficial"
+        subtitle="¿Para qué usamos tus datos?"
+      >
+        <Text style={styles.helpSheetBody}>
+          Configura tus datos físicos reales. El motor de MatchSport utilizará tu estatura, peso, posición en cancha y distrito para emparejarte en partidos equilibrados y justos de tu nivel.
+        </Text>
+        <TouchableOpacity
+          style={styles.helpSheetBtn}
+          onPress={() => setHelpVisible(false)}
+          activeOpacity={0.88}
+        >
+          <Text style={styles.helpSheetBtnText}>Entendido</Text>
+        </TouchableOpacity>
+      </BottomSheet>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 }
@@ -530,32 +590,36 @@ export default function PlayerBiometricsScreen({ user, onCompleteProfile, onCanc
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.bgCanvas,
   },
   topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 8,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingTop: THEME.spacing.sm,
+    paddingBottom: THEME.spacing.md,
+    backgroundColor: THEME.colors.bgCanvas,
   },
   circleBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: THEME.colors.surfaceHigh,
+    width: 44,
+    height: 44,
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.bgSurface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
+    ...THEME.shadows.sm,
   },
   circleBtnText: {
-    color: '#F1FFEF',
-    fontSize: 16,
-    fontWeight: '800',
+    color: THEME.colors.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
   },
   stepperContainer: {
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -563,101 +627,95 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   activeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: THEME.colors.neonPitch,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: THEME.colors.primary,
   },
   stepperLabel: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    color: THEME.colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
   },
   stepBars: {
     flexDirection: 'row',
     gap: 6,
   },
   stepBar: {
-    width: 30,
-    height: 3.5,
+    width: 36,
+    height: 4,
     borderRadius: 2,
-    backgroundColor: THEME.colors.surfaceHighest,
+    backgroundColor: THEME.colors.border,
   },
   stepBarActive: {
-    backgroundColor: THEME.colors.neonPitch,
+    backgroundColor: THEME.colors.primary,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 6,
-    paddingBottom: 36,
-    gap: 14,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingTop: THEME.spacing.xs,
+    paddingBottom: THEME.spacing.xxl + 8,
+    gap: THEME.spacing.lg,
   },
   headerBlock: {
-    gap: 4,
+    gap: THEME.spacing.xs,
   },
   tagBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    backgroundColor: THEME.colors.primaryLight,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: THEME.spacing.xs,
+    borderRadius: THEME.radius.pill,
     gap: 6,
-    marginBottom: 4,
+    marginBottom: THEME.spacing.xs,
   },
   tagDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: THEME.colors.neonPitch,
+    backgroundColor: THEME.colors.primary,
   },
   tagBadgeText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10,
+    color: THEME.colors.primary,
+    fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.9,
+    letterSpacing: 0.6,
   },
   mainTitle: {
-    color: '#F1FFEF',
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: -0.3,
+    color: THEME.colors.textPrimary,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.4,
   },
   subtitle: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 12.5,
-    lineHeight: 18,
+    color: THEME.colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
   },
   avatarSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    paddingVertical: THEME.spacing.xs,
   },
   avatarWrapper: {
     position: 'relative',
-    width: 106,
-    height: 106,
+    width: 108,
+    height: 108,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarGlow: {
-    position: 'absolute',
-    width: 114,
-    height: 114,
-    borderRadius: 57,
-    backgroundColor: 'rgba(0, 255, 135, 0.15)',
-  },
   avatarFrame: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: THEME.colors.surfaceContainer,
-    borderWidth: 2,
-    borderColor: THEME.colors.neonPitch,
+    width: 98,
+    height: 98,
+    borderRadius: 49,
+    backgroundColor: THEME.colors.bgSurface,
+    borderWidth: 3,
+    borderColor: THEME.colors.primary,
     overflow: 'hidden',
     position: 'relative',
+    ...THEME.shadows.md,
   },
   avatarImg: {
     width: '100%',
@@ -668,12 +726,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(11, 14, 20, 0.75)',
+    backgroundColor: 'rgba(15, 92, 51, 0.88)',
     alignItems: 'center',
-    paddingBottom: 2,
+    paddingVertical: 2,
   },
   dorsalText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.textOnPrimary,
     fontSize: 12,
     fontWeight: '900',
     letterSpacing: 1,
@@ -682,17 +740,15 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 2,
     right: 2,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: THEME.colors.neonPitch,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: THEME.colors.primary,
+    borderWidth: 2,
+    borderColor: THEME.colors.bgSurface,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.6,
-    shadowRadius: 6,
-    elevation: 4,
+    ...THEME.shadows.sm,
   },
   cameraIcon: {
     fontSize: 14,
@@ -700,82 +756,87 @@ const styles = StyleSheet.create({
   roleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 999,
+    backgroundColor: THEME.colors.bgSurface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: 6,
+    borderRadius: THEME.radius.pill,
     gap: 6,
-    marginTop: 8,
+    marginTop: THEME.spacing.sm,
+    ...THEME.shadows.sm,
   },
   roleBadgeCheck: {
-    color: THEME.colors.neonPitch,
-    fontSize: 11,
+    color: THEME.colors.primary,
+    fontSize: 12,
     fontWeight: '900',
   },
   roleBadgeText: {
-    color: '#F1FFEF',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.4,
+    color: THEME.colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
   },
-  tacticalCard: {
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 12,
-    padding: 12,
+  card: {
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
+    padding: THEME.spacing.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    gap: 10,
+    borderColor: THEME.colors.border,
+    gap: THEME.spacing.md,
+    ...THEME.shadows.sm,
   },
-  tacticalCardHeader: {
+  cardError: {
+    borderColor: THEME.colors.danger,
+  },
+  cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: THEME.spacing.sm,
   },
   cardSuperLabel: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    color: THEME.colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.6,
   },
   cardTitle: {
-    color: '#F1FFEF',
-    fontSize: 14,
-    fontWeight: '800',
+    color: THEME.colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '700',
   },
   roleTag: {
-    backgroundColor: 'rgba(0, 255, 135, 0.12)',
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.3)',
+    paddingVertical: 5,
+    borderRadius: THEME.radius.pill,
   },
   roleTagText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10,
-    fontWeight: '800',
+    color: THEME.colors.primary,
+    fontSize: 11,
+    fontWeight: '700',
   },
   miniPitch: {
-    height: 180,
-    backgroundColor: '#0A0E13',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(96, 255, 152, 0.35)',
+    height: 184,
+    backgroundColor: THEME.colors.primaryDark,
+    borderRadius: THEME.radius.md,
+    borderWidth: 1.5,
+    borderColor: THEME.colors.primary,
     overflow: 'hidden',
     position: 'relative',
     justifyContent: 'space-between',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingVertical: THEME.spacing.md,
+    paddingHorizontal: THEME.spacing.md,
   },
   pitchCenterCircle: {
     position: 'absolute',
-    top: '36%',
+    top: '34%',
     alignSelf: 'center',
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     borderWidth: 1,
-    borderColor: 'rgba(96, 255, 152, 0.25)',
+    borderColor: 'rgba(255, 255, 255, 0.25)',
   },
   pitchHalfLine: {
     position: 'absolute',
@@ -783,7 +844,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: 'rgba(96, 255, 152, 0.25)',
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
   pitchNodesContainer: {
     flex: 1,
@@ -793,137 +854,111 @@ const styles = StyleSheet.create({
   pitchNode: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(39, 42, 49, 0.85)',
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    paddingHorizontal: THEME.spacing.lg,
+    paddingVertical: 6,
+    borderRadius: THEME.radius.pill,
     gap: 6,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+    minHeight: 34,
   },
   pitchNodeActive: {
-    backgroundColor: THEME.colors.surfaceHighest,
-    borderColor: THEME.colors.neonPitch,
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.5,
-    shadowRadius: 10,
-    elevation: 4,
-    transform: [{ scale: 1.05 }],
+    backgroundColor: THEME.colors.bgSurface,
+    borderColor: THEME.colors.accent,
+    transform: [{ scale: 1.06 }],
+    ...THEME.shadows.md,
   },
   nodeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: THEME.colors.outline,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: 'rgba(255, 255, 255, 0.6)',
   },
   nodeDotActive: {
-    backgroundColor: THEME.colors.neonPitch,
+    backgroundColor: THEME.colors.primary,
   },
   nodeText: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 11,
+    color: '#FFFFFF',
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.6,
   },
   nodeTextActive: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
   },
   variantsSection: {
-    gap: 6,
-    paddingTop: 4,
+    gap: THEME.spacing.sm,
+    paddingTop: THEME.spacing.xs,
   },
   variantsLabel: {
-    color: THEME.colors.outline,
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.8,
+    color: THEME.colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   variantsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: THEME.spacing.sm,
   },
   variantChip: {
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
+    backgroundColor: THEME.colors.cardElevated,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    paddingHorizontal: THEME.spacing.md,
+    paddingVertical: 7,
+    borderRadius: THEME.radius.pill,
   },
   variantChipActive: {
-    backgroundColor: THEME.colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: THEME.colors.neonPitch,
+    backgroundColor: THEME.colors.primaryLight,
+    borderColor: THEME.colors.primary,
   },
   variantText: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 10.5,
+    color: THEME.colors.textSecondary,
+    fontSize: 12,
     fontWeight: '600',
   },
   variantTextActive: {
-    color: THEME.colors.neonPitch,
-    fontWeight: '800',
+    color: THEME.colors.primary,
+    fontWeight: '700',
   },
   biometricsStack: {
-    gap: 10,
-  },
-  bioCard: {
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
-    gap: 6,
-  },
-  bioCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: THEME.spacing.md,
   },
   bioTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: THEME.spacing.sm,
   },
   bioIcon: {
-    fontSize: 14,
+    fontSize: 16,
   },
   bioLabel: {
-    color: '#F1FFEF',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.6,
+    color: THEME.colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
   percentilBadge: {
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-  },
-  percentilText: {
-    color: THEME.colors.neonSecondary,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  percentilBadgeGreen: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
+    backgroundColor: THEME.colors.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: THEME.radius.pill,
     gap: 5,
   },
   dotGreen: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: THEME.colors.neonPitch,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: THEME.colors.primary,
   },
-  percentilTextGreen: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10,
-    fontWeight: '800',
+  percentilText: {
+    color: THEME.colors.primary,
+    fontSize: 11,
+    fontWeight: '700',
   },
   bioValueRow: {
     flexDirection: 'row',
@@ -933,159 +968,172 @@ const styles = StyleSheet.create({
   valueWrap: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 4,
+    gap: 6,
   },
   giantValueInput: {
-    color: '#F1FFEF',
-    fontSize: 26,
-    fontWeight: '900',
-    paddingVertical: 0,
+    color: THEME.colors.textPrimary,
+    fontSize: 28,
+    fontWeight: '800',
+    paddingVertical: 2,
+    paddingHorizontal: THEME.spacing.sm,
+    backgroundColor: THEME.colors.cardElevated,
+    borderRadius: THEME.radius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    minWidth: 76,
+    textAlign: 'center',
   },
   unitText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 14,
+    color: THEME.colors.primary,
+    fontSize: 15,
     fontWeight: '800',
   },
   rangeSub: {
-    color: THEME.colors.outline,
-    fontSize: 10.5,
-    fontWeight: '600',
+    color: THEME.colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '500',
   },
   metricGuideRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 2,
+    paddingTop: THEME.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.05)',
+    borderTopColor: THEME.colors.borderLight,
   },
   metricGuideText: {
-    color: THEME.colors.outline,
-    fontSize: 9.5,
+    color: THEME.colors.textMuted,
+    fontSize: 11,
   },
   metricGuideHighlight: {
-    color: THEME.colors.neonPitch,
-    fontSize: 9.5,
-    fontWeight: '800',
+    color: THEME.colors.primary,
+    fontSize: 11,
+    fontWeight: '700',
   },
   fieldsGrid: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
+    gap: THEME.spacing.md,
   },
   subInputLabel: {
-    color: THEME.colors.outline,
-    fontSize: 9.5,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    marginBottom: 4,
+    color: THEME.colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    marginBottom: 6,
   },
   compactInput: {
-    backgroundColor: THEME.colors.surfaceContainer,
-    borderRadius: 8,
+    backgroundColor: THEME.colors.cardElevated,
+    borderRadius: THEME.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    paddingHorizontal: 10,
-    height: 42,
-    color: '#F1FFEF',
-    fontSize: 13,
-    fontWeight: '700',
+    borderColor: THEME.colors.border,
+    paddingHorizontal: THEME.spacing.md,
+    height: 46,
+    color: THEME.colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '600',
   },
-  tagBadgeSmall: {
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
+  inputError: {
+    borderColor: THEME.colors.danger,
+    backgroundColor: THEME.colors.dangerLight,
   },
-  tagBadgeSmallText: {
-    color: THEME.colors.neonSecondary,
-    fontSize: 9.5,
-    fontWeight: '800',
+  errorText: {
+    color: THEME.colors.danger,
+    fontSize: 12,
+    fontWeight: '600',
   },
   footSelectorRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
+    gap: THEME.spacing.md,
   },
   footBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 44,
-    borderRadius: 8,
-    backgroundColor: THEME.colors.surfaceContainer,
+    height: 48,
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    gap: 8,
+    borderColor: THEME.colors.border,
+    gap: THEME.spacing.sm,
   },
   footBtnActive: {
-    backgroundColor: THEME.colors.neonPitch,
-    borderColor: THEME.colors.neonPitch,
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    elevation: 4,
+    backgroundColor: THEME.colors.primary,
+    borderColor: THEME.colors.primary,
+    ...THEME.shadows.sm,
   },
   footArrow: {
     fontSize: 14,
-    fontWeight: '900',
-    color: THEME.colors.onSurfaceVariant,
+    fontWeight: '800',
+    color: THEME.colors.textSecondary,
   },
   footArrowActive: {
-    color: THEME.colors.surfaceLowest,
+    color: THEME.colors.textOnPrimary,
   },
   footBtnText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: THEME.colors.onSurfaceVariant,
+    fontSize: 13,
+    fontWeight: '700',
+    color: THEME.colors.textSecondary,
   },
   footBtnTextActive: {
-    color: THEME.colors.surfaceLowest,
+    color: THEME.colors.textOnPrimary,
   },
   continueBtn: {
-    marginTop: 6,
-    height: 50,
-    borderRadius: 999,
-    backgroundColor: THEME.colors.neonPitch,
+    marginTop: THEME.spacing.xs,
+    height: 54,
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: THEME.colors.neonPitch,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    elevation: 6,
+    ...THEME.shadows.md,
   },
   continueInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: THEME.spacing.sm,
   },
   continueText: {
-    color: THEME.colors.surfaceLowest,
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    color: THEME.colors.textOnPrimary,
+    fontSize: 14,
+    fontWeight: '800',
+    letterSpacing: 0.6,
   },
   continueArrow: {
-    color: THEME.colors.surfaceLowest,
+    color: THEME.colors.textOnPrimary,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '800',
   },
   trustFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingTop: 2,
+    paddingTop: THEME.spacing.xs,
   },
   shieldIcon: {
-    fontSize: 12,
+    fontSize: 13,
   },
   trustText: {
-    color: THEME.colors.outline,
-    fontSize: 10.5,
+    color: THEME.colors.textSecondary,
+    fontSize: 12,
     textAlign: 'center',
+  },
+  helpSheetBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: THEME.colors.textSecondary,
+    marginBottom: THEME.spacing.lg,
+  },
+  helpSheetBtn: {
+    height: 48,
+    borderRadius: THEME.radius.pill,
+    backgroundColor: THEME.colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  helpSheetBtnText: {
+    color: THEME.colors.textOnPrimary,
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

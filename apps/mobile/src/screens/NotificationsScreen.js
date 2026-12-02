@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -6,17 +6,24 @@ import {
   StyleSheet,
   ScrollView,
   SafeAreaView,
-  Alert
+  RefreshControl,
 } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
 import { socketService } from '../services/socket';
 import { storage } from '../services/storage';
 import { notificationService } from '../services/notificationService';
 import { THEME } from '../theme';
+import Toast from '../components/Toast';
+import BottomSheet from '../components/BottomSheet';
+import { SkeletonCardList } from '../components/SkeletonLoader';
 
 function formatNotificationTime(time) {
   if (!time) return '';
-  if (typeof time === 'string' && (time.includes('AM') || time.includes('PM') || (time.includes(':') && !time.includes('T')))) {
+  if (
+    typeof time === 'string' &&
+    (time.includes('AM') || time.includes('PM') || (time.includes(':') && !time.includes('T')))
+  ) {
     return time;
   }
   try {
@@ -36,90 +43,138 @@ export default function NotificationsScreen({
   onEnterLobby,
   onOpenCompetition,
   permissionStatus = 'granted',
-  onRequestPermissions
+  onRequestPermissions,
 }) {
   const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [optionsVisible, setOptionsVisible] = useState(false);
+  const [applyingId, setApplyingId] = useState(null);
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
 
-  useEffect(() => {
-    let mounted = true;
-    storage.getNotifications().then((items) => {
-      if (mounted && Array.isArray(items)) {
-        setNotifications(items);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
+  const showToast = useCallback((message, type = 'info') => {
+    setToast({ visible: true, message, type });
   }, []);
 
-  const handleApplySuplente = (item) => {
+  const loadNotifications = useCallback(async ({ isRefresh = false } = {}) => {
+    if (isRefresh) {
+      setRefreshing(true);
+      try {
+        Haptics.selectionAsync();
+      } catch (e) {}
+    } else {
+      setLoading(true);
+    }
+    setError('');
+
+    try {
+      const items = await storage.getNotifications();
+      setNotifications(Array.isArray(items) ? items : []);
+    } catch (err) {
+      setError('No pudimos cargar tus avisos. Intenta nuevamente.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotifications();
+  }, [loadNotifications]);
+
+  const handleBack = () => {
+    try {
+      Haptics.selectionAsync();
+    } catch (e) {}
+    if (onBack) onBack();
+  };
+
+  const handleApplySuplente = async (item) => {
+    if (applyingId === item.id) return;
+    setApplyingId(item.id);
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     } catch (e) {}
 
-    const socket = socketService.getSocket();
-    if (socket && user) {
-      socket.emit('joinReplacementSlot', { code: item.code, user });
-    }
+    try {
+      const socket = socketService.getSocket();
+      if (socket && user) {
+        socket.emit('joinReplacementSlot', { code: item.code, user });
+      }
+      showToast(`Te postulaste a la sala #${item.code}`, 'success');
 
-    Alert.alert(
-      '¡Postulación Confirmada!',
-      `Te has unido a la convocatoria de emergencia #${item.code} en ${item.venue || 'la sede'}.`,
-      [
-        {
-          text: 'Ir a la Sala',
-          onPress: () => {
-            if (onOpenCompetition && item.data?.competitionId) {
-              onOpenCompetition({ competitionId: item.data.competitionId, code: item.code });
-            } else if (onEnterLobby) {
-              onEnterLobby({ code: item.code });
-            } else if (onBack) {
-              onBack();
-            }
-          }
+      setTimeout(() => {
+        if (onOpenCompetition && item.data?.competitionId) {
+          onOpenCompetition({ competitionId: item.data.competitionId, code: item.code });
+        } else if (onEnterLobby) {
+          onEnterLobby({ code: item.code });
+        } else if (onBack) {
+          onBack();
         }
-      ]
-    );
+      }, 650);
+    } catch (err) {
+      showToast('No se pudo enviar la postulación', 'error');
+    } finally {
+      setApplyingId(null);
+    }
   };
 
   const markAllRead = async () => {
+    setOptionsVisible(false);
     try {
       Haptics.selectionAsync();
     } catch (e) {}
-    const updated = await storage.markAllNotificationsRead();
-    setNotifications(updated || []);
+    try {
+      const updated = await storage.markAllNotificationsRead();
+      setNotifications(updated || []);
+      showToast('Todos los avisos marcados como leídos', 'success');
+    } catch (err) {
+      showToast('No se pudieron actualizar los avisos', 'error');
+    }
   };
 
   const handleClearAll = async () => {
+    setOptionsVisible(false);
     try {
       Haptics.selectionAsync();
     } catch (e) {}
-    await storage.saveNotifications([]);
-    setNotifications([]);
+    try {
+      await storage.saveNotifications([]);
+      setNotifications([]);
+      showToast('Avisos eliminados', 'info');
+    } catch (err) {
+      showToast('No se pudieron borrar los avisos', 'error');
+    }
   };
 
   const handleSendTestNotification = async () => {
+    setOptionsVisible(false);
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e) {}
 
-    await notificationService.scheduleLocalNotification({
-      title: '¡Aviso MatchSport! ⚽',
-      body: 'Tus notificaciones están funcionando perfectamente en este celular.',
-      data: { type: 'TEST' }
-    });
+    try {
+      await notificationService.scheduleLocalNotification({
+        title: '¡Aviso MatchSport! ⚽',
+        body: 'Tus notificaciones están funcionando perfectamente en este celular.',
+        data: { type: 'TEST' },
+      });
 
-    const newNotif = {
-      id: `test_${Date.now()}`,
-      type: 'SYSTEM',
-      title: '¡Notificación de Prueba Recibida! 🔔',
-      body: 'Tu celular está configurado para recibir avisos de partidos, convocatorias y bolsa de suplentes.',
-      time: new Date().toISOString(),
-      unread: true
-    };
-    const updated = await storage.addNotification(newNotif);
-    setNotifications(updated || []);
-    Alert.alert('¡Alerta enviada!', 'Se ha programado la notificación de prueba local. Revisa el centro de notificaciones de tu teléfono.');
+      const newNotif = {
+        id: `test_${Date.now()}`,
+        type: 'SYSTEM',
+        title: 'Notificación de prueba recibida',
+        body: 'Tu dispositivo está listo para recibir confirmaciones, invitaciones y avisos de suplentes.',
+        time: new Date().toISOString(),
+        unread: true,
+      };
+      const updated = await storage.addNotification(newNotif);
+      setNotifications(updated || []);
+      showToast('Notificación de prueba enviada', 'success');
+    } catch (err) {
+      showToast('No se pudo enviar la notificación de prueba', 'error');
+    }
   };
 
   const handlePressNotification = (item) => {
@@ -131,7 +186,7 @@ export default function NotificationsScreen({
       if (onOpenCompetition) {
         onOpenCompetition({
           competitionId: item.data?.competitionId,
-          code: item.data?.code
+          code: item.data?.code,
         });
       }
     } else if (item.data?.lobbyCode || item.code) {
@@ -141,40 +196,70 @@ export default function NotificationsScreen({
     }
   };
 
+  const urgentItems = notifications.filter((n) => n.type === 'SUPLENTE_URGENTE');
+  const regularItems = notifications.filter((n) => n.type !== 'SUPLENTE_URGENTE');
+
   return (
     <SafeAreaView style={styles.container}>
-      {/* Top Header con botón volver nativo */}
+      <StatusBar style="dark" backgroundColor={THEME.colors.bgCanvas} />
+
+      {/* Header estilo "< Avisos" */}
       <View style={styles.topBar}>
-        {onBack ? (
-          <TouchableOpacity style={styles.backButton} onPress={onBack} activeOpacity={0.7} accessibilityLabel="Volver">
-            <Text style={styles.backArrow}>←</Text>
-          </TouchableOpacity>
-        ) : (
-          <View style={{ width: 38 }} />
-        )}
-
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>NOTIFICACIONES</Text>
-          <Text style={styles.headerSubtitle}>Avisos y Bolsa de Suplentes</Text>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {notifications.length > 0 && (
-            <TouchableOpacity style={styles.readAllBtn} onPress={markAllRead} activeOpacity={0.7}>
-              <Text style={styles.readAllText}>Leídas</Text>
+        <View style={styles.topBarLeft}>
+          {onBack ? (
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={handleBack}
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel="Volver"
+            >
+              <Text style={styles.backChevron}>‹</Text>
             </TouchableOpacity>
-          )}
+          ) : null}
+          <Text style={styles.headerTitle}>Avisos</Text>
         </View>
+
+        <TouchableOpacity
+          style={styles.moreButton}
+          onPress={() => {
+            try {
+              Haptics.selectionAsync();
+            } catch (e) {}
+            setOptionsVisible(true);
+          }}
+          activeOpacity={0.7}
+          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+          accessibilityRole="button"
+          accessibilityLabel="Opciones de avisos"
+        >
+          <Text style={styles.moreIcon}>⋯</Text>
+        </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {/* Banner de Estado de Permisos */}
-        {permissionStatus === 'denied' ? (
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          !loading && !error && notifications.length === 0 && styles.scrollContentEmpty,
+        ]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => loadNotifications({ isRefresh: true })}
+            tintColor={THEME.colors.primary}
+            colors={[THEME.colors.primary]}
+          />
+        }
+      >
+        {/* Banner de Permisos Denegados */}
+        {permissionStatus === 'denied' && (
           <View style={styles.deniedBanner}>
             <View style={styles.deniedBannerContent}>
-              <Text style={styles.deniedBannerTitle}>⚠️ Notificaciones Desactivadas</Text>
+              <Text style={styles.deniedBannerTitle}>Notificaciones desactivadas</Text>
               <Text style={styles.deniedBannerText}>
-                No recibirás avisos si la app está en segundo plano. Puedes activar las notificaciones en los Ajustes de tu dispositivo.
+                Actívalas para recibir invitaciones y confirmaciones de partido en tiempo real.
               </Text>
             </View>
             {onRequestPermissions && (
@@ -187,126 +272,189 @@ export default function NotificationsScreen({
               </TouchableOpacity>
             )}
           </View>
-        ) : (
-          <View style={styles.testBanner}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.testBannerTitle}>🔔 Notificaciones Activas</Text>
-              <Text style={styles.testBannerText}>Presiona el botón para verificar el sonido y aviso en tu teléfono.</Text>
-            </View>
+        )}
+
+        {/* Estado Loading (Skeleton) */}
+        {loading ? (
+          <SkeletonCardList count={3} />
+        ) : error ? (
+          /* Estado Error */
+          <View style={styles.stateCard}>
+            <Text style={styles.stateTitle}>Algo salió mal</Text>
+            <Text style={styles.stateSubtitle}>{error}</Text>
             <TouchableOpacity
-              style={styles.testActionBtn}
+              style={styles.primaryBtn}
+              onPress={() => loadNotifications()}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.primaryBtnText}>Reintentar</Text>
+            </TouchableOpacity>
+          </View>
+        ) : notifications.length === 0 ? (
+          /* Estado Vacío (Referencia "< Avisos") */
+          <View style={styles.emptyContainer}>
+            <Text style={styles.emptyTitle}>Sin avisos todavía</Text>
+            <Text style={styles.emptyText}>
+              Aquí aparecerán las confirmaciones, las invitaciones a partidos y los recordatorios de tus reservas.
+            </Text>
+            <TouchableOpacity
+              style={styles.secondaryPillBtn}
               onPress={handleSendTestNotification}
               activeOpacity={0.8}
             >
-              <Text style={styles.testActionText}>Probar</Text>
+              <Text style={styles.secondaryPillBtnText}>Enviar aviso de prueba</Text>
             </TouchableOpacity>
-          </View>
-        )}
-
-        {notifications.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyIcon}>🔔</Text>
-            <Text style={styles.emptyTitle}>Sin notificaciones pendientes</Text>
-            <Text style={styles.emptyText}>
-              Aquí recibirás avisos en tiempo real sobre confirmaciones de partido, reportes de marcador y convocatorias.
-            </Text>
-            <TouchableOpacity style={styles.emptyBtn} onPress={handleSendTestNotification}>
-              <Text style={styles.emptyBtnText}>Enviar Notificación de Prueba</Text>
-            </TouchableOpacity>
-            {onBack && (
-              <TouchableOpacity style={[styles.emptyBtn, { backgroundColor: THEME.colors.cardElevated, marginTop: 4 }]} onPress={onBack}>
-                <Text style={[styles.emptyBtnText, { color: THEME.colors.textPrimary }]}>Volver</Text>
-              </TouchableOpacity>
-            )}
           </View>
         ) : (
+          /* Lista de Avisos */
           <>
-            {/* Banner de Bolsa de Suplentes */}
-            {notifications.some((n) => n.type === 'SUPLENTE_URGENTE') && (
-              <>
+            {urgentItems.length > 0 && (
+              <View style={styles.sectionBlock}>
                 <View style={styles.sectionHeaderRow}>
-                  <Text style={styles.sectionHeaderTitle}>🚨 BOLSA DE SUPLENTES (¡FALTA 1!)</Text>
+                  <Text style={styles.sectionHeaderTitle}>BOLSA DE SUPLENTES</Text>
                   <View style={styles.urgentBadge}>
                     <Text style={styles.urgentBadgeText}>EN VIVO</Text>
                   </View>
                 </View>
 
-                {notifications
-                  .filter((n) => n.type === 'SUPLENTE_URGENTE')
-                  .map((item) => (
+                {urgentItems.map((item) => {
+                  const isBusy = applyingId === item.id;
+                  return (
                     <View key={item.id} style={styles.suplenteCard}>
                       <View style={styles.suplenteCardHeader}>
-                        <View style={styles.suplenteTitleRow}>
-                          <Text style={styles.suplenteIcon}>🚨</Text>
-                          <Text style={styles.suplenteTitle}>{item.title}</Text>
-                        </View>
+                        <Text style={styles.suplenteTitle} numberOfLines={2}>
+                          {item.title}
+                        </Text>
                         <View style={styles.codePill}>
                           <Text style={styles.codePillText}>#{item.code}</Text>
                         </View>
                       </View>
 
-                      {item.venue && <Text style={styles.suplenteVenue}>📍 {item.venue} • {item.sport || 'Fútbol'}</Text>}
-                      {item.time && <Text style={styles.suplenteTime}>⏰ {formatNotificationTime(item.time)}</Text>}
+                      {item.venue ? (
+                        <Text style={styles.suplenteMeta}>
+                          📍 {item.venue} • {item.sport || 'Fútbol'}
+                        </Text>
+                      ) : null}
+                      {item.time ? (
+                        <Text style={styles.suplenteMeta}>
+                          ⏰ {formatNotificationTime(item.time)}
+                        </Text>
+                      ) : null}
 
                       <View style={styles.suplenteMissingBox}>
-                        <Text style={styles.suplenteMissingText}>⚠️ {item.missing || 'Falta 1 jugador para completar la sala'}</Text>
-                        {item.level && <Text style={styles.suplenteLevelText}>Nivel: {item.level}</Text>}
+                        <Text style={styles.suplenteMissingText}>
+                          {item.missing || 'Falta 1 jugador para completar la sala'}
+                        </Text>
+                        {item.level ? (
+                          <Text style={styles.suplenteLevelText}>Nivel: {item.level}</Text>
+                        ) : null}
                       </View>
 
                       <TouchableOpacity
-                        style={styles.suplenteApplyBtn}
+                        style={[styles.primaryBtn, isBusy && styles.primaryBtnDisabled]}
                         onPress={() => handleApplySuplente(item)}
+                        disabled={isBusy}
                         activeOpacity={0.85}
                       >
-                        <Text style={styles.suplenteApplyText}>⚡ Postularme de Inmediato</Text>
+                        <Text style={styles.primaryBtnText}>
+                          {isBusy ? 'Postulando...' : 'Postularme de inmediato'}
+                        </Text>
                       </TouchableOpacity>
                     </View>
-                  ))}
-              </>
+                  );
+                })}
+              </View>
             )}
 
-            {/* Sección de Avisos y Notificaciones del Sistema */}
-            {notifications.some((n) => n.type !== 'SUPLENTE_URGENTE') && (
-              <>
-                <View style={[styles.sectionHeaderRow, { marginTop: 14 }]}>
-                  <Text style={styles.sectionHeaderTitle}>AVISOS Y COMPETICIÓN</Text>
-                  <TouchableOpacity onPress={handleClearAll}>
-                    <Text style={{ fontSize: 10, color: THEME.colors.textMuted, fontWeight: '700' }}>Borrar todo</Text>
-                  </TouchableOpacity>
+            {regularItems.length > 0 && (
+              <View style={styles.sectionBlock}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionHeaderTitle}>RECIENTES</Text>
                 </View>
 
-                {notifications
-                  .filter((n) => n.type !== 'SUPLENTE_URGENTE')
-                  .map((item) => {
-                    const hasAction = item.data?.competitionId || item.data?.code || item.data?.lobbyCode;
-                    return (
-                      <TouchableOpacity
-                        key={item.id}
-                        style={[styles.normalNotifCard, item.unread && styles.unreadCard]}
-                        onPress={() => handlePressNotification(item)}
-                        activeOpacity={hasAction ? 0.75 : 1}
-                      >
-                        <View style={styles.notifTopRow}>
-                          <Text style={styles.notifTitle}>
-                            {item.type === 'FAIR_PLAY' ? '👍 ' : (item.type === 'COMPETITION_MATCH' ? '⚽ ' : '📌 ')}
+                {regularItems.map((item) => {
+                  const hasAction = Boolean(
+                    item.data?.competitionId || item.data?.code || item.data?.lobbyCode
+                  );
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={[styles.normalNotifCard, item.unread && styles.unreadCard]}
+                      onPress={() => handlePressNotification(item)}
+                      activeOpacity={hasAction ? 0.75 : 0.95}
+                    >
+                      <View style={styles.notifTopRow}>
+                        <View style={styles.notifTitleWrap}>
+                          {item.unread ? <View style={styles.unreadDot} /> : null}
+                          <Text style={styles.notifTitle} numberOfLines={2}>
                             {item.title}
                           </Text>
-                          <Text style={styles.notifTime}>
-                            {formatNotificationTime(item.time)}
-                          </Text>
                         </View>
-                        <Text style={styles.notifBody}>{item.body}</Text>
-                        {hasAction && (
-                          <Text style={styles.notifActionPrompt}>Toca para abrir partido o sala ➔</Text>
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-              </>
+                        <Text style={styles.notifTime}>
+                          {formatNotificationTime(item.time)}
+                        </Text>
+                      </View>
+
+                      <Text style={styles.notifBody}>{item.body}</Text>
+
+                      {hasAction ? (
+                        <Text style={styles.notifActionPrompt}>Abrir sala o partido ›</Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             )}
           </>
         )}
       </ScrollView>
+
+      {/* Bottom Sheet de Opciones */}
+      <BottomSheet
+        visible={optionsVisible}
+        onClose={() => setOptionsVisible(false)}
+        title="Opciones de avisos"
+        subtitle="Administra tus notificaciones locales"
+      >
+        <View style={styles.sheetActions}>
+          <TouchableOpacity
+            style={styles.sheetActionRow}
+            onPress={handleSendTestNotification}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.sheetActionText}>Enviar aviso de prueba</Text>
+          </TouchableOpacity>
+
+          {notifications.length > 0 && (
+            <>
+              <TouchableOpacity
+                style={styles.sheetActionRow}
+                onPress={markAllRead}
+                activeOpacity={0.75}
+              >
+                <Text style={styles.sheetActionText}>Marcar todos como leídos</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.sheetActionRow, styles.sheetActionDanger]}
+                onPress={handleClearAll}
+                activeOpacity={0.75}
+              >
+                <Text style={[styles.sheetActionText, styles.sheetActionDangerText]}>
+                  Borrar todos los avisos
+                </Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      </BottomSheet>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </SafeAreaView>
   );
 }
@@ -320,304 +468,318 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.colors.border,
+    paddingHorizontal: THEME.spacing.md,
+    paddingTop: THEME.spacing.sm,
+    paddingBottom: THEME.spacing.md,
+    backgroundColor: THEME.colors.bgCanvas,
+  },
+  topBarLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.xs,
   },
   backButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: THEME.colors.cardElevated,
+    width: 48,
+    height: 48,
+    borderRadius: THEME.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
   },
-  backArrow: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '900',
-  },
-  headerCenter: {
-    alignItems: 'center',
+  backChevron: {
+    fontSize: 32,
+    lineHeight: 34,
+    fontWeight: '400',
+    color: THEME.colors.textPrimary,
+    marginTop: -2,
   },
   headerTitle: {
-    fontSize: 14,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 0.8,
-  },
-  headerSubtitle: {
-    fontSize: 10,
-    color: THEME.colors.textMuted,
-    marginTop: 1,
-  },
-  readAllBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  readAllText: {
-    fontSize: 11,
+    fontSize: 20,
     fontWeight: '700',
-    color: THEME.colors.primary,
+    color: THEME.colors.textPrimary,
+  },
+  moreButton: {
+    width: 48,
+    height: 48,
+    borderRadius: THEME.radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moreIcon: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: THEME.colors.textSecondary,
   },
   scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 30,
-    gap: 12,
+    paddingHorizontal: THEME.spacing.lg,
+    paddingTop: THEME.spacing.sm,
+    paddingBottom: THEME.spacing.xxl,
+    gap: THEME.spacing.lg,
+  },
+  scrollContentEmpty: {
+    flexGrow: 1,
   },
   deniedBanner: {
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(239, 68, 68, 0.35)',
-    borderRadius: THEME.radius.md,
-    padding: 12,
+    backgroundColor: THEME.colors.dangerLight,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    borderRadius: THEME.radius.lg,
+    padding: THEME.spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 4,
+    gap: THEME.spacing.md,
   },
   deniedBannerContent: {
     flex: 1,
     gap: 2,
   },
   deniedBannerTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FCA5A5',
+    fontSize: 14,
+    fontWeight: '700',
+    color: THEME.colors.dangerDark,
   },
   deniedBannerText: {
-    fontSize: 11,
-    color: THEME.colors.textSecondary,
-    lineHeight: 15,
+    fontSize: 13,
+    color: THEME.colors.dangerDark,
+    lineHeight: 18,
   },
   deniedBannerBtn: {
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
+    backgroundColor: THEME.colors.danger,
+    paddingHorizontal: THEME.spacing.md,
+    minHeight: 44,
+    borderRadius: THEME.radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   deniedBannerBtnText: {
-    fontSize: 11,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#FFFFFF',
   },
-  testBanner: {
-    backgroundColor: 'rgba(0, 230, 118, 0.08)',
-    borderWidth: 1.2,
-    borderColor: 'rgba(0, 230, 118, 0.3)',
-    borderRadius: THEME.radius.md,
-    padding: 12,
-    flexDirection: 'row',
+  emptyContainer: {
+    flex: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 4,
+    justifyContent: 'center',
+    paddingHorizontal: THEME.spacing.xl,
+    paddingBottom: THEME.spacing.xxl,
   },
-  testBannerTitle: {
-    fontSize: 12,
-    fontWeight: '800',
+  emptyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
+    marginBottom: THEME.spacing.sm,
+    textAlign: 'center',
+  },
+  emptyText: {
+    fontSize: 14,
+    color: THEME.colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 21,
+    marginBottom: THEME.spacing.xl,
+  },
+  secondaryPillBtn: {
+    backgroundColor: THEME.colors.bgSurface,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.pill,
+    paddingHorizontal: THEME.spacing.lg,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...THEME.shadows.sm,
+  },
+  secondaryPillBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
     color: THEME.colors.primary,
   },
-  testBannerText: {
-    fontSize: 11,
+  stateCard: {
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
+    padding: THEME.spacing.xl,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    alignItems: 'center',
+    gap: THEME.spacing.md,
+    ...THEME.shadows.sm,
+  },
+  stateTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
+  },
+  stateSubtitle: {
+    fontSize: 14,
     color: THEME.colors.textSecondary,
-    lineHeight: 15,
-    marginTop: 2,
+    textAlign: 'center',
+    lineHeight: 20,
   },
-  testActionBtn: {
-    backgroundColor: THEME.colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
-  testActionText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: '#00210B',
+  sectionBlock: {
+    gap: THEME.spacing.md,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 4,
   },
   sectionHeaderTitle: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: THEME.colors.goldLight,
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.textSecondary,
     letterSpacing: 0.6,
   },
   urgentBadge: {
-    backgroundColor: '#EF4444',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
+    backgroundColor: THEME.colors.dangerLight,
+    paddingHorizontal: THEME.spacing.sm,
+    paddingVertical: 3,
+    borderRadius: THEME.radius.pill,
   },
   urgentBadgeText: {
-    fontSize: 9,
-    fontWeight: '900',
-    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+    color: THEME.colors.dangerDark,
   },
   suplenteCard: {
     backgroundColor: THEME.colors.cardBg,
     borderRadius: THEME.radius.lg,
-    padding: 14,
-    borderWidth: 1.2,
-    borderColor: 'rgba(245, 158, 11, 0.4)',
-    gap: 6,
+    padding: THEME.spacing.lg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    gap: THEME.spacing.sm,
+    ...THEME.shadows.sm,
   },
   suplenteCardHeader: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-  },
-  suplenteTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    flex: 1,
-  },
-  suplenteIcon: {
-    fontSize: 16,
+    gap: THEME.spacing.sm,
   },
   suplenteTitle: {
-    fontSize: 13,
-    fontWeight: '900',
-    color: '#FFFFFF',
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
   },
   codePill: {
-    backgroundColor: 'rgba(245, 158, 11, 0.15)',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
+    backgroundColor: THEME.colors.primaryLight,
+    paddingHorizontal: THEME.spacing.sm,
+    paddingVertical: 4,
+    borderRadius: THEME.radius.sm,
   },
   codePillText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: THEME.colors.gold,
-  },
-  suplenteVenue: {
     fontSize: 12,
-    color: THEME.colors.textPrimary,
     fontWeight: '700',
+    color: THEME.colors.primary,
   },
-  suplenteTime: {
-    fontSize: 11,
+  suplenteMeta: {
+    fontSize: 13,
     color: THEME.colors.textSecondary,
   },
   suplenteMissingBox: {
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-    borderRadius: 6,
-    padding: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.25)',
-    marginTop: 2,
+    backgroundColor: THEME.colors.warningLight,
+    borderRadius: THEME.radius.md,
+    padding: THEME.spacing.md,
     gap: 2,
   },
   suplenteMissingText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#FCA5A5',
+    fontSize: 13,
+    fontWeight: '600',
+    color: THEME.colors.goldDark,
   },
   suplenteLevelText: {
-    fontSize: 10,
-    color: '#CBD5E1',
+    fontSize: 12,
+    color: THEME.colors.goldDark,
   },
-  suplenteApplyBtn: {
+  primaryBtn: {
     backgroundColor: THEME.colors.primary,
     borderRadius: THEME.radius.md,
-    paddingVertical: 10,
+    minHeight: 48,
+    paddingHorizontal: THEME.spacing.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
+    marginTop: THEME.spacing.xs,
   },
-  suplenteApplyText: {
-    fontSize: 12,
-    fontWeight: '900',
-    color: '#00210B',
-    letterSpacing: 0.3,
+  primaryBtnDisabled: {
+    opacity: 0.6,
+  },
+  primaryBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.colors.textOnPrimary,
   },
   normalNotifCard: {
     backgroundColor: THEME.colors.cardBg,
-    borderRadius: THEME.radius.md,
-    padding: 12,
+    borderRadius: THEME.radius.lg,
+    padding: THEME.spacing.lg,
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    gap: 4,
+    gap: THEME.spacing.xs,
+    ...THEME.shadows.sm,
   },
   unreadCard: {
-    borderColor: 'rgba(0, 230, 118, 0.35)',
-    backgroundColor: 'rgba(0, 230, 118, 0.04)',
+    borderColor: THEME.colors.primary,
   },
   notifTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: THEME.spacing.sm,
+  },
+  notifTitleWrap: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: THEME.spacing.sm,
+  },
+  unreadDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: THEME.colors.accent,
   },
   notifTitle: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: THEME.colors.textPrimary,
   },
   notifTime: {
-    fontSize: 10,
-    color: THEME.colors.textMuted,
+    fontSize: 12,
+    color: THEME.colors.textSecondary,
   },
   notifBody: {
-    fontSize: 11,
+    fontSize: 14,
     color: THEME.colors.textSecondary,
-    lineHeight: 16,
+    lineHeight: 20,
   },
   notifActionPrompt: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '700',
     color: THEME.colors.primary,
-    marginTop: 4,
+    marginTop: THEME.spacing.xs,
   },
-  emptyContainer: {
-    alignItems: 'center',
-    backgroundColor: THEME.colors.cardBg,
-    borderRadius: THEME.radius.lg,
-    padding: 28,
+  sheetActions: {
+    gap: THEME.spacing.sm,
+  },
+  sheetActionRow: {
+    backgroundColor: THEME.colors.cardElevated,
+    borderRadius: THEME.radius.md,
+    minHeight: 48,
+    paddingHorizontal: THEME.spacing.lg,
+    justifyContent: 'center',
     borderWidth: 1,
     borderColor: THEME.colors.border,
-    marginVertical: 20,
-    gap: 8,
   },
-  emptyIcon: {
-    fontSize: 36,
-    marginBottom: 4,
+  sheetActionDanger: {
+    backgroundColor: THEME.colors.dangerLight,
+    borderColor: '#FECACA',
   },
-  emptyTitle: {
-    color: THEME.colors.textPrimary,
+  sheetActionText: {
     fontSize: 15,
-    fontWeight: '800',
-    textAlign: 'center',
+    fontWeight: '600',
+    color: THEME.colors.textPrimary,
   },
-  emptyText: {
-    color: THEME.colors.textMuted,
-    fontSize: 12,
-    textAlign: 'center',
-    lineHeight: 18,
-  },
-  emptyBtn: {
-    backgroundColor: THEME.colors.primary,
-    borderRadius: THEME.radius.md,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    marginTop: 8,
-  },
-  emptyBtnText: {
-    color: '#00210B',
-    fontSize: 12,
-    fontWeight: '800',
+  sheetActionDangerText: {
+    color: THEME.colors.dangerDark,
   },
 });
