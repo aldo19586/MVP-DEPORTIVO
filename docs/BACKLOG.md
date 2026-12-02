@@ -453,6 +453,14 @@ MS-01 a MS-05, MS-07 y MS-08 implementados. MS-06 mantiene pendiente el almacena
   - Validación completa (`npm run validate`): 113 de 113 pruebas de servidor aprobadas al 100%, build de `apps/admin-web` y exportación nativa iOS (`expo export --platform ios`) sin errores.
   - Exportación nativa Android (`npm run build:mobile:android`): aprobada al 100% sin errores.
 
+### Evidencia Rediseño UI/UX Light Mode Deportivo (App Móvil, Pasos 1–6) — 2 de diciembre de 2026
+
+- **Objetivo cumplido:**
+  - Migración completa de `apps/mobile` al sistema de diseño Light Mode deportivo (`#F4F7F4` canvas, `#FFFFFF` tarjetas, `#0F5C33` verde bosque, `#7ED957` acento lima), navegación inferior de 4 pestañas (`Inicio`, `Explorar`, `Partidos`, `Perfil`) y primitivas nativas reutilizables (`Toast`, `BottomSheet`, `SkeletonLoader`).
+  - Cierre en el **Paso 6**: rediseño de `ProfileScreen.js` (tarjeta verde bosque con avatar/cámara, 3 cajas de métricas, fiabilidad, sección `TU ACTIVIDAD` con estados loading/empty/error, sección `CUENTA` y Bottom Sheet de `Editar perfil` conectado a `PUT /api/user/:userId`), más adaptación de `LeaderboardScreen.js` y `FutCard.js` al sistema claro.
+- **Pruebas ejecutadas:**
+  - Exportación nativa Android (`npm run export:android` en `apps/mobile`): aprobada sin errores (`786` módulos empaquetados en `dist`).
+
 ## Trabajo pospuesto
 
 Matchmaking instantáneo como recorrido principal, más deportes, clasificación global prominente, peer review avanzado, temporadas, estadísticas individuales en vivo, B2B, reservas/pagos, microservicios y escalado distribuido. Reconsiderarlos por evidencia de uso y capacidad, no por tener diseños disponibles.
