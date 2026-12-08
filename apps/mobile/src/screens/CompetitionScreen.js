@@ -10,13 +10,10 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
-  Share,
   Platform,
   KeyboardAvoidingView,
   AppState
 } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
-import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { api } from '../services/api';
 import { socketService } from '../services/socket';
@@ -25,6 +22,8 @@ import CompetitionChat from './CompetitionChat';
 import Toast from '../components/Toast';
 import BottomSheet from '../components/BottomSheet';
 import CompetitionListView from '../components/CompetitionListView';
+import CompetitionRoomView from '../components/CompetitionRoomView';
+import CreateCompetitionView from '../components/CreateCompetitionView';
 
 const formats = ['5v5', '6v6', '7v7', '9v9', '11v11'];
 const SPORT_MODALITIES = [
@@ -221,7 +220,6 @@ export default function CompetitionScreen({
   const [venue, setVenue] = useState('');
   const [address, setAddress] = useState('');
   const [when, setWhen] = useState(null);
-  const [picker, setPicker] = useState(null);
   const [reason, setReason] = useState('');
   const [editing, setEditing] = useState(false);
   const [match, setMatch] = useState(null);
@@ -404,7 +402,6 @@ export default function CompetitionScreen({
           prev?.id === result.data.id && prev.revision > result.data.revision ? prev : result.data
         );
         setEditing(false);
-        setPicker(null);
         setPage('detail');
       }
     } catch (e) {
@@ -556,12 +553,6 @@ export default function CompetitionScreen({
     ...extra
   });
 
-  const selectDate = (event, value) => {
-    if (Platform.OS === 'android') setPicker(null);
-    if (event.type === 'dismissed') return;
-    if (value) setWhen(value);
-  };
-
   const handlePullRefresh = async () => {
     try {
       Haptics.selectionAsync();
@@ -673,7 +664,16 @@ export default function CompetitionScreen({
             <TouchableOpacity
               accessibilityRole="button"
               disabled={busy}
-              onPress={() => (page === 'details' ? setPage('create') : goList())}
+              onPress={() => {
+                if (page === 'details') {
+                  setPage('create');
+                } else if (page === 'create' && editing && room) {
+                  setEditing(false);
+                  setPage('detail');
+                } else {
+                  goList();
+                }
+              }}
               style={styles.backIconButton}
             >
               <Text style={styles.backIconText}>←</Text>
@@ -751,6 +751,10 @@ export default function CompetitionScreen({
               setError('');
               setEditing(false);
               setDistrict(null);
+              setDistrictQuery('');
+              setVenue('');
+              setAddress('');
+              setWhen(null);
               setPage('create');
             }}
             onOpenCode={() => {
@@ -806,75 +810,71 @@ export default function CompetitionScreen({
         )}
 
         {/* ========================================================
-            VISTA CREAR / FILTRAR / DETALLES DE CANCHA
+            VISTA CREAR / EDITAR SALA (Diseño Light Mode Deportivo)
             ======================================================== */}
-        {(page === 'create' || page === 'filter' || page === 'details') && (
+        {(page === 'create' || page === 'details') && (
+          <CreateCompetitionView
+            editing={editing}
+            busy={busy}
+            format={format}
+            onChangeFormat={setFormat}
+            district={district}
+            onSelectDistrict={(selected) => {
+              setDistrict(selected);
+              setDistrictQuery('');
+              setDistricts([]);
+            }}
+            districtQuery={districtQuery}
+            onChangeDistrictQuery={setDistrictQuery}
+            districts={districts}
+            venue={venue}
+            onChangeVenue={setVenue}
+            address={address}
+            onChangeAddress={setAddress}
+            when={when}
+            onChangeWhen={setWhen}
+            onSubmit={() => {
+              if (!district || !venue.trim() || !address.trim() || !when) return;
+              const fields = {
+                formatId: format,
+                scheduledAt: when.toISOString(),
+                timeZone: 'America/Lima',
+                venue: {
+                  name: venue.trim(),
+                  address: address.trim(),
+                  districtId: String(district.id),
+                },
+              };
+              command(
+                editing ? 'updateDetails' : 'create',
+                editing
+                  ? payload(fields)
+                  : { countryCode: 'PE', sportId: 'futbol', ...fields }
+              );
+            }}
+          />
+        )}
+
+        {/* ========================================================
+            VISTA FILTRAR POR DISTRITO
+            ======================================================== */}
+        {page === 'filter' && (
           <View style={styles.formSectionCard}>
-            {page === 'create' && (
-              <>
-                <Text style={styles.label}>MODALIDAD DE FÚTBOL</Text>
-                <View style={styles.row}>
-                  {formats.map(value => (
-                    <TouchableOpacity
-                      key={value}
-                      style={[
-                        styles.formatOptionBtn,
-                        format === value && styles.formatOptionBtnActive
-                      ]}
-                      onPress={() => setFormat(value)}
-                      disabled={busy}
-                    >
-                      <Text
-                        style={[
-                          styles.formatOptionText,
-                          format === value && styles.formatOptionTextActive
-                        ]}
-                      >
-                        Fútbol {value.split('v')[0]}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </>
-            )}
+            <Field
+              label="BUSCAR DISTRITO, PROVINCIA O DEPARTAMENTO"
+              value={districtQuery}
+              onChangeText={setDistrictQuery}
+              placeholder="Escribe para filtrar distritos..."
+            />
 
-            {page === 'create' && district && (
-              <Button
-                title={`Continuar con ${district.label} ➔`}
-                primaryStyle
-                onPress={() => setPage('details')}
-              />
-            )}
-
-            {page !== 'details' && (
-              <Field
-                label="BUSCAR DISTRITO, PROVINCIA O DEPARTAMENTO"
-                value={districtQuery}
-                onChangeText={setDistrictQuery}
-                placeholder="Escribe para filtrar distritos..."
-              />
-            )}
-
-            {page === 'details' && district ? (
-              <View style={styles.selectedDistrictBanner}>
-                <Text style={styles.selectedDistrictText}>📍 Ubicación: {district.label}</Text>
-              </View>
-            ) : null}
-
-            {(page === 'details' ? [] : districts.slice(0, 8)).map(value => (
+            {districts.slice(0, 8).map(value => (
               <Pressable
                 key={value.id}
                 disabled={busy}
                 style={styles.districtResultCard}
                 onPress={() => {
-                  if (page === 'filter') {
-                    setFilterDistrict(value);
-                    setPage('list');
-                  } else {
-                    setDistrict(value);
-                    setDistricts([]);
-                    setPage('details');
-                  }
+                  setFilterDistrict(value);
+                  setPage('list');
                 }}
               >
                 <Text style={styles.text}>📍 {value.label}</Text>
@@ -882,681 +882,50 @@ export default function CompetitionScreen({
               </Pressable>
             ))}
 
-            {page === 'filter' && (
-              <Button
-                title="Ver todo el país (sin filtro de distrito)"
-                secondary
-                onPress={() => {
-                  setFilterDistrict(null);
-                  setPage('list');
-                }}
-              />
-            )}
-
-            {page === 'details' && district && (
-              <>
-                <Field
-                  label="NOMBRE DEL COMPLEJO DEPORTIVO / CANCHA"
-                  value={venue}
-                  onChangeText={setVenue}
-                  placeholder="Ej. Cancha Gol Surco • Sintética 2"
-                  maxLength={120}
-                  editable={!busy}
-                />
-                <Field
-                  label="DIRECCIÓN EXACTA"
-                  value={address}
-                  onChangeText={setAddress}
-                  placeholder="Ej. Av. Caminos del Inca 1420"
-                  maxLength={240}
-                  editable={!busy}
-                />
-                <Text style={styles.muted}>
-                  Horario oficial de Perú. Coordina previamente la disponibilidad del campo.
-                </Text>
-                <View style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title={when ? dateLabel(when) : '📅 Elegir fecha'}
-                      secondary
-                      disabled={busy}
-                      onPress={() => setPicker('date')}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Button
-                      title="⏰ Elegir hora"
-                      secondary
-                      disabled={busy}
-                      onPress={() => setPicker('time')}
-                    />
-                  </View>
-                </View>
-                {picker && (
-                  <>
-                    <DateTimePicker
-                      value={when || new Date()}
-                      mode={picker}
-                      display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                      timeZoneName="America/Lima"
-                      themeVariant="light"
-                      onChange={selectDate}
-                    />
-                    <Button title="Confirmar Fecha / Hora" secondary onPress={() => setPicker(null)} />
-                  </>
-                )}
-                <Button
-                  title={editing ? 'GUARDAR CAMBIOS' : 'CREAR Y OBTENER CÓDIGO DE SALA'}
-                  primaryStyle
-                  disabled={busy || !venue.trim() || !address.trim() || !when}
-                  onPress={() => {
-                    const fields = {
-                      formatId: format,
-                      scheduledAt: when.toISOString(),
-                      timeZone: 'America/Lima',
-                      venue: {
-                        name: venue.trim(),
-                        address: address.trim(),
-                        districtId: String(district.id)
-                      }
-                    };
-                    command(
-                      editing ? 'updateDetails' : 'create',
-                      editing
-                        ? payload(fields)
-                        : { countryCode: 'PE', sportId: 'futbol', ...fields }
-                    );
-                  }}
-                />
-              </>
-            )}
+            <Button
+              title="Ver todo el país (sin filtro de distrito)"
+              secondary
+              onPress={() => {
+                setFilterDistrict(null);
+                setPage('list');
+              }}
+            />
           </View>
         )}
 
         {/* ========================================================
-            VISTA DETALLE: Sala de Convocatoria Activa (Tactical Pitch Split View)
-            (Stitch: matchsport_lobbyroomscreen_sala_de_convocatoria_activa)
+            VISTA DETALLE: Sala de Convocatoria Oficial (Waiting Room UI)
             ======================================================== */}
         {page === 'detail' && room && (
-          <>
-            {/* 1. Top Match Atmosphere Context Card */}
-            <View style={styles.roomHeaderCard}>
-              <View style={styles.cardHeaderBadgesRow}>
-                <View style={styles.formatPill}>
-                  <Text style={styles.formatPillText}>
-                    FÚTBOL {room.formatId?.split('v')[0] || '5'}
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  style={styles.copyCodePillBtn}
-                  onPress={async () => {
-                    try {
-                      await Clipboard.setStringAsync(room.code);
-                      Alert.alert('Código Copiado', `Código #${room.code} copiado al portapapeles.`);
-                    } catch (e) {
-                      setError(e.message);
-                    }
-                  }}
-                >
-                  <Text style={styles.copyCodePillText}>#{room.code} 📋</Text>
-                </TouchableOpacity>
-              </View>
-
-              <Text style={styles.detailVenueTitle}>{room.venue?.name}</Text>
-              <Text style={styles.muted}>
-                📍 {room.venue?.address} · {room.district}
-              </Text>
-
-              <View style={styles.detailTimeAndStatusRow}>
-                <View style={styles.detailScheduleBadge}>
-                  <Text style={styles.detailScheduleText}>⏰ {dateLabel(room.scheduledAt)}</Text>
-                </View>
-                <View style={styles.detailStateBadge}>
-                  <Text style={styles.detailStateText}>
-                    {room.status === 'CANCELLED'
-                      ? 'CANCELADA'
-                      : room.status === 'IN_PROGRESS'
-                      ? '⚽ EN JUEGO'
-                      : room.status === 'RESULT_PENDING'
-                      ? 'CONFIRMANDO MARCADOR'
-                      : room.status === 'DISPUTED'
-                      ? '⚖️ EN DISPUTA'
-                      : room.status === 'FINISHED'
-                      ? '🏆 FINALIZADO'
-                      : room.status === 'FULL'
-                      ? 'CUPOS COMPLETOS'
-                      : 'SALA DE ESPERA'}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Quick Room Actions: Copiar, Compartir & Chat */}
-              <View style={styles.detailQuickActionsBar}>
-                {own ? (
-                  <TouchableOpacity
-                    style={styles.openChatNeonBtn}
-                    onPress={() => setPage('chat')}
-                    activeOpacity={0.85}
-                  >
-                    <Text style={styles.openChatNeonIcon}>💬</Text>
-                    <Text style={styles.openChatNeonText}>CANAL TÁCTICO / CHAT EN VIVO</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={styles.guestNoticePill}>
-                    <Text style={styles.guestNoticeText}>Únete a un equipo para activar el chat</Text>
-                  </View>
-                )}
-
-                <TouchableOpacity
-                  style={styles.shareLinkBtn}
-                  onPress={() =>
-                    Share.share({
-                      message: `MatchSport · Fútbol ${room.formatId?.split('v')[0]}\n${room.venue?.name}, ${room.district}\n${dateLabel(room.scheduledAt)} (Perú)\nCódigo: ${room.code}`
-                    }).catch(e => setError(e.message))
-                  }
-                >
-                  <Text style={styles.shareLinkBtnText}>📤 Invitar</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {match && (
-              <View style={styles.matchNoticeBox}>
-                <Text style={styles.text}>
-                  ⚽ Partido oficial iniciado el {dateLabel(match.startedAt)}. Alineaciones bloqueadas.
-                </Text>
-              </View>
-            )}
-
-            {/* Resultado Final Oficial */}
-            {room.status === 'FINISHED' && (
-              <View style={[styles.sectionCard, { borderColor: THEME.colors.neonPitch, borderWidth: 1.5 }]}>
-                <Text style={styles.heading}>🏆 Resultado Oficial Confirmado</Text>
-                <Text style={styles.finalScoreBig}>
-                  {room.finalScore ? `${room.finalScore.teamA} - ${room.finalScore.teamB}` : '-'}
-                </Text>
-                <Text style={[styles.text, { textAlign: 'center', fontWeight: '800' }]}>
-                  {room.outcome === 'draw'
-                    ? '🤝 Empate Oficial'
-                    : room.outcome === 'teamA'
-                    ? '🏆 Victoria Equipo A'
-                    : '🏆 Victoria Equipo B'}
-                </Text>
-                {room.ratingUpdates && room.ratingUpdates[user.id] && (
-                  <Text style={[styles.muted, { textAlign: 'center', marginTop: 4, color: THEME.colors.neonPitch }]}>
-                    Tu nuevo rating Glicko-2: {Math.round(room.ratingUpdates[user.id].newRating)} (
-                    {room.ratingUpdates[user.id].ratingChange >= 0 ? '+' : ''}
-                    {Math.round(room.ratingUpdates[user.id].ratingChange)} pts)
-                  </Text>
-                )}
-                {room.resolvedBy && (
-                  <Text style={[styles.muted, { textAlign: 'center', fontSize: 12, marginTop: 4 }]}>
-                    Dictamen SuperAdmin: {room.resolutionReason}
-                  </Text>
-                )}
-              </View>
-            )}
-
-            {/* Disputa Arbitral en Revisión */}
-            {room.status === 'DISPUTED' && (
-              <View style={[styles.sectionCard, { borderColor: THEME.colors.gold, borderWidth: 1.5 }]}>
-                <Text style={styles.heading}>⚖️ Disputa Arbitral en Revisión</Text>
-                <Text style={styles.text}>
-                  {room.dispute?.reason || 'Discrepancia en el marcador reportado'}
-                </Text>
-                <Text style={styles.muted}>
-                  El SuperAdmin está evaluando el acta congelada para emitir el dictamen oficial.
-                </Text>
-              </View>
-            )}
-
-            {/* Marcador Pendiente de Confirmación */}
-            {room.status === 'RESULT_PENDING' && (
-              <View style={[styles.sectionCard, { borderColor: '#06b6d4', borderWidth: 1.5 }]}>
-                <Text style={styles.heading}>⚽ Marcador Reportado</Text>
-                <Text style={styles.text}>
-                  Capitán {room.report?.reportedTeam === 'teamA' ? 'Equipo A' : 'Equipo B'} reportó:{' '}
-                  {room.report?.score?.teamA} - {room.report?.score?.teamB}
-                </Text>
-                {isCaptain && room.report?.reportedTeam !== myTeam ? (
-                  <>
-                    <Button
-                      title={`✓ Confirmar resultado (${room.report?.score?.teamA} - ${room.report?.score?.teamB})`}
-                      primaryStyle
-                      disabled={busy}
-                      onPress={() =>
-                        command('confirmScore', payload({ reportId: room.report?.reportId }))
-                      }
-                    />
-                    <Field
-                      label="MOTIVO SI HAY DISCREPANCIA"
-                      value={disputeReason}
-                      onChangeText={setDisputeReason}
-                      placeholder="Describe el marcador correcto..."
-                      maxLength={200}
-                    />
-                    <Button
-                      title="⚖️ Disputar marcador"
-                      dangerStyle
-                      disabled={busy || !disputeReason.trim()}
-                      onPress={() =>
-                        command(
-                          'disputeScore',
-                          payload({
-                            reportId: room.report?.reportId,
-                            reason: disputeReason.trim()
-                          })
-                        )
-                      }
-                    />
-                  </>
-                ) : (
-                  <Text style={styles.muted}>
-                    {room.report?.reportedTeam === myTeam
-                      ? 'Esperando confirmación del capitán rival...'
-                      : 'Esperando validación cruzada de los capitanes.'}
-                  </Text>
-                )}
-              </View>
-            )}
-
-            {/* Reportar Marcador (Solo Capitán en Partido IN_PROGRESS) */}
-            {room.status === 'IN_PROGRESS' && isCaptain && (
-              <View style={styles.sectionCard}>
-                <Text style={styles.heading}>⚽ Reportar Marcador Final</Text>
-                <Text style={styles.muted}>Como capitán, ingresa los goles al terminar el partido:</Text>
-                <View style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    <Field
-                      label="GOLES EQUIPO A"
-                      value={scoreA}
-                      onChangeText={setScoreA}
-                      keyboardType="numeric"
-                      maxLength={2}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Field
-                      label="GOLES EQUIPO B"
-                      value={scoreB}
-                      onChangeText={setScoreB}
-                      keyboardType="numeric"
-                      maxLength={2}
-                    />
-                  </View>
-                </View>
-                <Button
-                  title="ENVIAR MARCADOR OFICIAL"
-                  primaryStyle
-                  disabled={
-                    busy ||
-                    scoreA === '' ||
-                    scoreB === '' ||
-                    isNaN(Number(scoreA)) ||
-                    isNaN(Number(scoreB))
-                  }
-                  onPress={() =>
-                    command(
-                      'reportScore',
-                      payload({
-                        score: { teamA: Number(scoreA), teamB: Number(scoreB) }
-                      })
-                    )
-                  }
-                />
-              </View>
-            )}
-
-            {/* 2. Tactical Pitch Split View (Equipo A Esmeralda vs Equipo B Coral) */}
-            <View style={styles.tacticalPitchContainer}>
-              {/* Team A Header & Lineup */}
-              <View style={styles.teamSectionBlock}>
-                <View style={styles.teamHeaderBarA}>
-                  <View style={styles.teamHeaderLeft}>
-                    <View style={styles.teamCircleA}>
-                      <Text style={styles.teamCircleTextA}>A</Text>
-                    </View>
-                    <View>
-                      <Text style={styles.teamNameTitle}>Equipo A · Esmeralda</Text>
-                      <Text style={styles.teamCountSubA}>
-                        {(room.teamA || []).length}/{room.playersPerTeam} convocados
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.teamOvrRight}>
-                    <Text style={styles.teamOvrLabel}>CAPITÁN</Text>
-                    <Text style={styles.teamOvrValA}>
-                      {(room.teamA || []).find(m => m.id === room.captains?.teamA)?.name?.split(' ')[0] || 'Por asignar'}
-                    </Text>
-                  </View>
-                </View>
-
-                {(room.teamA || []).map((member, idx) => {
-                  const isCap = room.captains?.teamA === member.id;
-                  return (
-                    <View key={member.id} style={styles.slotRowCard}>
-                      <View style={styles.slotRowLeft}>
-                        <View style={styles.dorsalCircleA}>
-                          <Text style={styles.dorsalTextA}>
-                            {String(idx + 1).padStart(2, '0')}
-                          </Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <View style={styles.playerNameWithCapRow}>
-                            <Text style={styles.slotPlayerName} numberOfLines={1}>
-                              {member.name}
-                            </Text>
-                            {isCap && (
-                              <View style={styles.capBadgeA}>
-                                <Text style={styles.capBadgeTextA}>CAP</Text>
-                              </View>
-                            )}
-                          </View>
-                          <Text style={styles.slotPlayerMeta}>
-                            {member.id === room.hostUserId ? 'Anfitrión de Sala' : 'Titular Confirmado'}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={[styles.readyStatusTag, member.ready ? styles.readyTagOn : styles.readyTagOff]}>
-                        <Text style={[styles.readyStatusTagText, member.ready ? styles.readyTextOn : styles.readyTextOff]}>
-                          {member.ready ? '✓ LISTO' : '⭮ EQUIPANDO'}
-                        </Text>
-                      </View>
-
-                      {preparing && manageRoles && member.id !== user.id && (
-                        <View style={styles.transferBtnsRow}>
-                          {isHost && (
-                            <TouchableOpacity
-                              style={styles.transferMiniBtn}
-                              disabled={busy}
-                              onPress={() => command('transferHost', payload({ targetUserId: member.id }))}
-                            >
-                              <Text style={styles.transferMiniText}>Dar Host</Text>
-                            </TouchableOpacity>
-                          )}
-                          {room.captains?.teamA === user.id && (
-                            <TouchableOpacity
-                              style={styles.transferMiniBtn}
-                              disabled={busy}
-                              onPress={() => command('transferCaptain', payload({ targetUserId: member.id }))}
-                            >
-                              <Text style={styles.transferMiniText}>Dar CAP</Text>
-                            </TouchableOpacity>
-                          )}
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-
-                {!own && preparing && (room.teamACount ?? room.teamA?.length ?? 0) < room.playersPerTeam && (
-                  <TouchableOpacity
-                    style={styles.joinSlotGhostBtnA}
-                    disabled={busy}
-                    onPress={() => {
-                      if (requireTestAlert('unirte a un equipo en la sala')) return;
-                      command('join', {
-                        code: room.code,
-                        team: 'teamA',
-                        expectedRevision: room.revision
-                      });
-                    }}
-                  >
-                    <Text style={styles.joinSlotGhostTextA}>
-                      + Unirme como Titular al Equipo A ({room.teamACount ?? room.teamA?.length ?? 0}/{room.playersPerTeam})
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* VS Center Pitch Divider Module */}
-              <View style={styles.vsCenterDivider}>
-                <View style={styles.vsCenterLine} />
-                <View style={styles.vsCenterPill}>
-                  <Text style={styles.vsSideTextA}>EQ. A</Text>
-                  <View style={styles.vsCoreBox}>
-                    <Text style={styles.vsCoreText}>VS</Text>
-                  </View>
-                  <Text style={styles.vsSideTextB}>EQ. B</Text>
-                </View>
-              </View>
-
-              {/* Team B Header & Lineup */}
-              <View style={styles.teamSectionBlock}>
-                <View style={styles.teamHeaderBarB}>
-                  <View style={styles.teamHeaderLeft}>
-                    <View style={styles.teamCircleB}>
-                      <Text style={styles.teamCircleTextB}>B</Text>
-                    </View>
-                    <View>
-                      <Text style={styles.teamNameTitle}>Equipo B · Furia Coral</Text>
-                      <Text style={styles.teamCountSubB}>
-                        {(room.teamB || []).length}/{room.playersPerTeam} convocados
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.teamOvrRight}>
-                    <Text style={styles.teamOvrLabel}>CAPITÁN</Text>
-                    <Text style={styles.teamOvrValB}>
-                      {(room.teamB || []).find(m => m.id === room.captains?.teamB)?.name?.split(' ')[0] || 'Por asignar'}
-                    </Text>
-                  </View>
-                </View>
-
-                {(room.teamB || []).map((member, idx) => {
-                  const isCap = room.captains?.teamB === member.id;
-                  return (
-                    <View key={member.id} style={styles.slotRowCard}>
-                      <View style={styles.slotRowLeft}>
-                        <View style={styles.dorsalCircleB}>
-                          <Text style={styles.dorsalTextB}>
-                            {String(idx + 1).padStart(2, '0')}
-                          </Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <View style={styles.playerNameWithCapRow}>
-                            <Text style={styles.slotPlayerName} numberOfLines={1}>
-                              {member.name}
-                            </Text>
-                            {isCap && (
-                              <View style={styles.capBadgeB}>
-                                <Text style={styles.capBadgeTextB}>CAP</Text>
-                              </View>
-                            )}
-                          </View>
-                          <Text style={styles.slotPlayerMeta}>
-                            {member.id === room.hostUserId ? 'Anfitrión de Sala' : 'Titular Confirmado'}
-                          </Text>
-                        </View>
-                      </View>
-
-                      <View style={[styles.readyStatusTag, member.ready ? styles.readyTagOnB : styles.readyTagOff]}>
-                        <Text style={[styles.readyStatusTagText, member.ready ? styles.readyTextOnB : styles.readyTextOff]}>
-                          {member.ready ? '✓ LISTO' : '⭮ EQUIPANDO'}
-                        </Text>
-                      </View>
-
-                      {preparing && manageRoles && member.id !== user.id && (
-                        <View style={styles.transferBtnsRow}>
-                          {isHost && (
-                            <TouchableOpacity
-                              style={styles.transferMiniBtn}
-                              disabled={busy}
-                              onPress={() => command('transferHost', payload({ targetUserId: member.id }))}
-                            >
-                              <Text style={styles.transferMiniText}>Dar Host</Text>
-                            </TouchableOpacity>
-                          )}
-                          {room.captains?.teamB === user.id && (
-                            <TouchableOpacity
-                              style={styles.transferMiniBtn}
-                              disabled={busy}
-                              onPress={() => command('transferCaptain', payload({ targetUserId: member.id }))}
-                            >
-                              <Text style={styles.transferMiniText}>Dar CAP</Text>
-                            </TouchableOpacity>
-                          )}
-                        </View>
-                      )}
-                    </View>
-                  );
-                })}
-
-                {!own && preparing && (room.teamBCount ?? room.teamB?.length ?? 0) < room.playersPerTeam && (
-                  <TouchableOpacity
-                    style={styles.joinSlotGhostBtnB}
-                    disabled={busy}
-                    onPress={() => {
-                      if (requireTestAlert('unirte a un equipo en la sala')) return;
-                      command('join', {
-                        code: room.code,
-                        team: 'teamB',
-                        expectedRevision: room.revision
-                      });
-                    }}
-                  >
-                    <Text style={styles.joinSlotGhostTextB}>
-                      + Unirme como Titular al Equipo B ({room.teamBCount ?? room.teamB?.length ?? 0}/{room.playersPerTeam})
-                    </Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-
-            {/* 3. Captain Control Panel & Status Bottom Dock */}
-            {(room.status === 'CANCELLED' || own || !preparing) && (
-            <View style={styles.bottomControlDock}>
-              {room.status === 'CANCELLED' ? (
-                <Text style={styles.muted}>{room.cancelReason || 'Convocatoria cerrada'}</Text>
-              ) : !own ? (
-                !preparing ? (
-                  <Text style={styles.muted}>
-                    El partido ya comenzó. No se admiten más participantes.
-                  </Text>
-                ) : null
-              ) : (
-                <>
-                  {preparing && (
-                    <Button
-                      title={me?.ready ? '✓ ESTOY LISTO (TOCA PARA QUITAR)' : 'MARCAR COMO LISTO PARA JUGAR'}
-                      primaryStyle={!me?.ready}
-                      secondary={!!me?.ready}
-                      disabled={busy}
-                      onPress={() => command('setReady', payload({ ready: !me?.ready }))}
-                    />
-                  )}
-
-                  {preparing && isHost && (
-                    <>
-                      <Button
-                        title="⚡ INICIAR PARTIDO OFICIAL"
-                        primaryStyle
-                        disabled={
-                          busy ||
-                          room.status !== 'FULL' ||
-                          ![...room.teamA, ...room.teamB].every(member => member.ready) ||
-                          Date.now() < Date.parse(room.scheduledAt)
-                        }
-                        onPress={() =>
-                          Alert.alert(
-                            'Iniciar partido',
-                            'Se confirmarán los equipos y se cerrarán los cupos.',
-                            [
-                              { text: 'Volver', style: 'cancel' },
-                              {
-                                text: 'Iniciar',
-                                onPress: () => command('start', payload({}))
-                              }
-                            ]
-                          )
-                        }
-                      />
-                      <Text style={styles.muted}>
-                        Se habilita con los equipos completos, todos listos y desde la hora programada.
-                      </Text>
-                    </>
-                  )}
-
-                  {preparing && (
-                    <View style={styles.subActionsDockRow}>
-                      <TouchableOpacity
-                        style={styles.dockSubBtn}
-                        disabled={busy}
-                        onPress={() => setManageRoles(val => !val)}
-                      >
-                        <Text style={styles.dockSubBtnText}>
-                          {manageRoles ? '▴ Ocultar Opciones' : '⚙️ Opciones de Sala'}
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.dockSubBtn}
-                        disabled={busy}
-                        onPress={() => command('leave', payload({}))}
-                      >
-                        <Text style={styles.dockLeaveText}>🚪 Abandonar Sala</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
-
-                  {preparing && manageRoles && (
-                    <View style={styles.manageRolesExpanded}>
-                      <Button
-                        title={`⇄ Cambiar al Equipo ${myTeam === 'teamA' ? 'B' : 'A'}`}
-                        secondary
-                        disabled={busy}
-                        onPress={() =>
-                          command(
-                            'switchTeam',
-                            payload({ team: myTeam === 'teamA' ? 'teamB' : 'teamA' })
-                          )
-                        }
-                      />
-                      {isHost && (
-                        <>
-                          <Button
-                            title="✏️ Editar cancha, horario o modalidad"
-                            secondary
-                            disabled={busy}
-                            onPress={editDetails}
-                          />
-                          <Field
-                            label="MOTIVO DE CANCELACIÓN (SOLO ANFITRIÓN)"
-                            value={reason}
-                            onChangeText={setReason}
-                            placeholder="Indica el motivo si deseas cancelar la sala..."
-                            maxLength={1000}
-                          />
-                          <Button
-                            title="Cancelar convocatoria"
-                            dangerStyle
-                            disabled={busy || !reason.trim()}
-                            onPress={() =>
-                              Alert.alert(
-                                'Cancelar convocatoria',
-                                'Se cerrará para todos sus participantes.',
-                                [
-                                  { text: 'Volver', style: 'cancel' },
-                                  {
-                                    text: 'Cancelar convocatoria',
-                                    style: 'destructive',
-                                    onPress: () => command('cancel', payload({ reason }))
-                                  }
-                                ]
-                              )
-                            }
-                          />
-                        </>
-                      )}
-                    </View>
-                  )}
-                </>
-              )}
-            </View>
-            )}
-          </>
+          <CompetitionRoomView
+            room={room}
+            user={user}
+            match={match}
+            own={own}
+            me={me}
+            myTeam={myTeam}
+            isHost={isHost}
+            isCaptain={isCaptain}
+            preparing={preparing}
+            busy={busy}
+            manageRoles={manageRoles}
+            setManageRoles={setManageRoles}
+            scoreA={scoreA}
+            setScoreA={setScoreA}
+            scoreB={scoreB}
+            setScoreB={setScoreB}
+            disputeReason={disputeReason}
+            setDisputeReason={setDisputeReason}
+            reason={reason}
+            setReason={setReason}
+            dateLabel={dateLabel}
+            payload={payload}
+            command={command}
+            editDetails={editDetails}
+            requireTestAlert={requireTestAlert}
+            onOpenChat={() => setPage('chat')}
+            onError={setError}
+          />
         )}
       </ScrollView>
 
@@ -1649,7 +1018,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 36,
-    gap: 12
+    gap: 16
   },
   subPageHeaderRow: {
     flexDirection: 'row',
@@ -1671,19 +1040,22 @@ const styles = StyleSheet.create({
   backIconText: {
     color: THEME.colors.textPrimary,
     fontSize: 18,
-    fontWeight: '800'
+    fontWeight: '700'
   },
   subPageKicker: {
     color: THEME.colors.primary,
-    fontSize: 10.5,
-    fontWeight: '800',
-    letterSpacing: 1
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    letterSpacing: 0.6
   },
   subPageTitle: {
     color: THEME.colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: 0.2
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+    letterSpacing: -0.3,
+    fontVariant: ['tabular-nums']
   },
 
   // 1. HUD HEADER & LAUNCHPAD
@@ -2336,463 +1708,6 @@ const styles = StyleSheet.create({
     color: THEME.colors.neonPitch,
     fontSize: 16,
     fontWeight: '900'
-  },
-
-  // DETALLE DE SALA: LIGHT MODE DEPORTIVO ESTANDARIZADO
-  roomHeaderCard: {
-    backgroundColor: THEME.colors.cardBg,
-    borderRadius: THEME.radius.lg,
-    padding: THEME.spacing.lg,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    ...THEME.shadows.sm
-  },
-  copyCodePillBtn: {
-    backgroundColor: THEME.colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: THEME.radius.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(15, 92, 51, 0.22)'
-  },
-  copyCodePillText: {
-    color: THEME.colors.primary,
-    fontSize: 11.5,
-    fontWeight: '800',
-    letterSpacing: 0.6
-  },
-  detailVenueTitle: {
-    color: THEME.colors.textPrimary,
-    fontSize: 19,
-    fontWeight: '800'
-  },
-  detailTimeAndStatusRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 2
-  },
-  detailScheduleBadge: {
-    backgroundColor: THEME.colors.cardElevated,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: THEME.radius.sm,
-    borderWidth: 1,
-    borderColor: THEME.colors.border
-  },
-  detailScheduleText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  detailStateBadge: {
-    backgroundColor: THEME.colors.primaryLight,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: THEME.radius.sm
-  },
-  detailStateText: {
-    color: THEME.colors.primary,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.4
-  },
-  detailQuickActionsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: THEME.colors.cardElevated,
-    padding: 8,
-    borderRadius: THEME.radius.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    marginTop: 4,
-    gap: 8
-  },
-  openChatNeonBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: THEME.colors.primary,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: THEME.radius.sm,
-    gap: 6
-  },
-  openChatNeonIcon: {
-    fontSize: 13
-  },
-  openChatNeonText: {
-    color: THEME.colors.textOnPrimary,
-    fontSize: 11.5,
-    fontWeight: '800',
-    letterSpacing: 0.4
-  },
-  guestNoticePill: {
-    flex: 1,
-    paddingHorizontal: 8
-  },
-  guestNoticeText: {
-    color: THEME.colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '600'
-  },
-  shareLinkBtn: {
-    backgroundColor: THEME.colors.cardBg,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: THEME.radius.sm,
-    borderWidth: 1,
-    borderColor: THEME.colors.border
-  },
-  shareLinkBtnText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 12,
-    fontWeight: '700'
-  },
-  tacticalPitchContainer: {
-    backgroundColor: THEME.colors.cardBg,
-    borderRadius: THEME.radius.lg,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    gap: 12,
-    ...THEME.shadows.sm
-  },
-  teamSectionBlock: {
-    gap: 8
-  },
-  teamHeaderBarA: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: THEME.colors.primaryLight,
-    padding: 12,
-    borderRadius: THEME.radius.md,
-    borderWidth: 1,
-    borderColor: 'rgba(15, 92, 51, 0.16)',
-    borderLeftWidth: 4,
-    borderLeftColor: THEME.colors.primary
-  },
-  teamHeaderBarB: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: THEME.colors.dangerLight,
-    padding: 12,
-    borderRadius: THEME.radius.md,
-    borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.16)',
-    borderLeftWidth: 4,
-    borderLeftColor: THEME.colors.danger
-  },
-  teamHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10
-  },
-  teamCircleA: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: THEME.colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  teamCircleTextA: {
-    color: THEME.colors.textOnPrimary,
-    fontSize: 13,
-    fontWeight: '800'
-  },
-  teamCircleB: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: THEME.colors.danger,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  teamCircleTextB: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800'
-  },
-  teamNameTitle: {
-    color: THEME.colors.textPrimary,
-    fontSize: 14.5,
-    fontWeight: '800'
-  },
-  teamCountSubA: {
-    color: THEME.colors.primary,
-    fontSize: 11.5,
-    fontWeight: '700'
-  },
-  teamCountSubB: {
-    color: THEME.colors.danger,
-    fontSize: 11.5,
-    fontWeight: '700'
-  },
-  teamOvrRight: {
-    alignItems: 'flex-end'
-  },
-  teamOvrLabel: {
-    color: THEME.colors.textSecondary,
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.4
-  },
-  teamOvrValA: {
-    color: THEME.colors.primary,
-    fontSize: 12.5,
-    fontWeight: '800'
-  },
-  teamOvrValB: {
-    color: THEME.colors.danger,
-    fontSize: 12.5,
-    fontWeight: '800'
-  },
-  slotRowCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: THEME.colors.cardElevated,
-    padding: 10,
-    borderRadius: THEME.radius.md,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    flexWrap: 'wrap',
-    gap: 8
-  },
-  slotRowLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1
-  },
-  dorsalCircleA: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: THEME.colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  dorsalTextA: {
-    color: THEME.colors.primary,
-    fontSize: 11.5,
-    fontWeight: '800'
-  },
-  dorsalCircleB: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: THEME.colors.dangerLight,
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  dorsalTextB: {
-    color: THEME.colors.danger,
-    fontSize: 11.5,
-    fontWeight: '800'
-  },
-  playerNameWithCapRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6
-  },
-  slotPlayerName: {
-    color: THEME.colors.textPrimary,
-    fontSize: 14,
-    fontWeight: '700',
-    flexShrink: 1
-  },
-  capBadgeA: {
-    backgroundColor: THEME.colors.primary,
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: THEME.radius.xs
-  },
-  capBadgeTextA: {
-    color: THEME.colors.textOnPrimary,
-    fontSize: 9,
-    fontWeight: '800'
-  },
-  capBadgeB: {
-    backgroundColor: THEME.colors.danger,
-    paddingHorizontal: 6,
-    paddingVertical: 1.5,
-    borderRadius: THEME.radius.xs
-  },
-  capBadgeTextB: {
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '800'
-  },
-  slotPlayerMeta: {
-    color: THEME.colors.textSecondary,
-    fontSize: 11.5
-  },
-  readyStatusTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: THEME.radius.sm
-  },
-  readyTagOn: {
-    backgroundColor: THEME.colors.successLight
-  },
-  readyTagOnB: {
-    backgroundColor: THEME.colors.dangerLight
-  },
-  readyTagOff: {
-    backgroundColor: THEME.colors.cardHighest
-  },
-  readyStatusTagText: {
-    fontSize: 10.5,
-    fontWeight: '800'
-  },
-  readyTextOn: {
-    color: THEME.colors.primary
-  },
-  readyTextOnB: {
-    color: THEME.colors.danger
-  },
-  readyTextOff: {
-    color: THEME.colors.textSecondary
-  },
-  transferBtnsRow: {
-    flexDirection: 'row',
-    gap: 6,
-    width: '100%',
-    justifyContent: 'flex-end',
-    paddingTop: 4
-  },
-  transferMiniBtn: {
-    backgroundColor: THEME.colors.cardBg,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: THEME.radius.sm
-  },
-  transferMiniText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '700'
-  },
-  joinSlotGhostBtnA: {
-    borderWidth: 1.2,
-    borderStyle: 'dashed',
-    borderColor: THEME.colors.primary,
-    backgroundColor: THEME.colors.primaryLight,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: THEME.radius.md,
-    alignItems: 'center'
-  },
-  joinSlotGhostTextA: {
-    color: THEME.colors.primary,
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  joinSlotGhostBtnB: {
-    borderWidth: 1.2,
-    borderStyle: 'dashed',
-    borderColor: THEME.colors.danger,
-    backgroundColor: THEME.colors.dangerLight,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: THEME.radius.md,
-    alignItems: 'center'
-  },
-  joinSlotGhostTextB: {
-    color: THEME.colors.danger,
-    fontSize: 13,
-    fontWeight: '700'
-  },
-  vsCenterDivider: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 4,
-    position: 'relative'
-  },
-  vsCenterLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 1,
-    backgroundColor: THEME.colors.border
-  },
-  vsCenterPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.colors.cardElevated,
-    paddingHorizontal: 14,
-    paddingVertical: 5,
-    borderRadius: THEME.radius.pill,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: THEME.colors.border
-  },
-  vsSideTextA: {
-    color: THEME.colors.primary,
-    fontSize: 11,
-    fontWeight: '800'
-  },
-  vsCoreBox: {
-    backgroundColor: THEME.colors.cardBg,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: THEME.radius.xs,
-    borderWidth: 1,
-    borderColor: THEME.colors.border
-  },
-  vsCoreText: {
-    color: THEME.colors.textPrimary,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8
-  },
-  vsSideTextB: {
-    color: THEME.colors.danger,
-    fontSize: 11,
-    fontWeight: '800'
-  },
-  bottomControlDock: {
-    backgroundColor: THEME.colors.cardBg,
-    borderRadius: THEME.radius.lg,
-    padding: 14,
-    gap: 10,
-    borderWidth: 1,
-    borderColor: THEME.colors.border,
-    ...THEME.shadows.sm
-  },
-  subActionsDockRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4
-  },
-  dockSubBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 4
-  },
-  dockSubBtnText: {
-    color: THEME.colors.textSecondary,
-    fontSize: 12.5,
-    fontWeight: '700'
-  },
-  dockLeaveText: {
-    color: THEME.colors.danger,
-    fontSize: 12.5,
-    fontWeight: '700'
-  },
-  manageRolesExpanded: {
-    gap: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: THEME.colors.border
   },
 
   // COMMON COMPONENTS & FORMS

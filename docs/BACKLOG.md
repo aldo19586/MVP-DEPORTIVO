@@ -472,6 +472,29 @@ MS-01 a MS-05, MS-07 y MS-08 implementados. MS-06 mantiene pendiente el almacena
 - **Pruebas ejecutadas:**
   - Validación de sintaxis JSX con `@babel/core` en los 4 archivos modificados (`PARSE OK`) y verificación automática de ausencia de colores oscuros residuales.
 
+### Evidencia Rediseño de Sala de Convocatoria Oficial (`CompetitionRoomView.js` y `CompetitionScreen.js`) — 8 de diciembre de 2026
+
+- **Objetivo cumplido:**
+  - Adaptación completa de la vista de detalle de sala (`page === 'detail'`) al diseño de referencia Stitch (`stitch_matchsport_waiting_room_ui`), extrayendo el componente nativo reutilizable `apps/mobile/src/components/CompetitionRoomView.js`.
+- **Cambios realizados:**
+  - `apps/mobile/src/components/CompetitionRoomView.js`: nueva vista modular de sala con tarjeta resumen (chips pill de modalidad, código monoespaciado copiable con feedback inline `COPIADO ✓`, cancha/ubicación, horario y estado con indicador lima `#7ED957`, barra inferior con `Canal Táctico / Chat` e `Invitar`), tarjeta de alineaciones (cabeceras Equipo A Esmeralda y Equipo B Furia Coral con nombre abreviado de capitán, dorsales circulares `01..05` con alto contraste en Equipo B, badges unificados `✓ LISTO` / `EQUIPANDO`, divisor horizontal `EQ. A · VS · EQ. B` y botones dashed para cupos disponibles) y panel de control inferior (`MARCAR COMO LISTO PARA JUGAR` / `LISTO PARA JUGAR ✓`, `INICIAR PARTIDO OFICIAL` para anfitrión, `Opciones de Sala` y `Abandonar Sala`).
+  - `apps/mobile/src/screens/CompetitionScreen.js`: integración de `CompetitionRoomView`, ajuste de tipografía del encabezado (`CONVOCATORIA OFICIAL` + `SALA #...` en `22px` tabular-nums) y retiro de estilos e imports duplicados.
+- **Pruebas ejecutadas:**
+  - Exportación nativa iOS (`npm run build:mobile`): aprobada sin errores (`779` módulos empaquetados).
+  - Exportación nativa Android (`npm run build:mobile:android`): aprobada sin errores (`789` módulos empaquetados).
+
+### Evidencia Rediseño de Creación / Edición de Sala (`CreateCompetitionView.js`, `scheduleSlots.js` y `CompetitionScreen.js`) — 8 de diciembre de 2026
+
+- **Objetivo cumplido:**
+  - Rediseño integral del flujo de creación y edición de salas de convocatoria en Light Mode deportivo, unificando modalidad, ubicación/dirección y selector visual de días y horarios estilo tarjeta (chips de días `HOY` + próximos 14 días y grilla de 3 columnas de bloques horarios en `America/Lima`).
+- **Cambios realizados:**
+  - `apps/mobile/src/utils/scheduleSlots.js`: utilidades puras para cálculo de calendario y bloques horarios (6:00 AM–11:00 PM) en zona oficial `America/Lima` (UTC-5), deshabilitación automática de horarios pasados y formato de resumen legible.
+  - `apps/mobile/src/components/CreateCompetitionView.js`: nueva vista modular nativa con tarjeta resumen en vivo (franja superior verde bosque + lima), selector de modalidad con cupos, búsqueda/confirmación inline de distrito, campos estilizados de complejo deportivo y dirección exacta, selector horizontal de días (`HOY 8`, `MIÉ 9`, etc.), grilla de 3 columnas de horarios (tachados los pasados, menta los disponibles, verde sólido el elegido) y fallback opcional al selector nativo para minutos exactos o fechas lejanas.
+  - `apps/mobile/src/screens/CompetitionScreen.js`: integración de `CreateCompetitionView` para creación y edición de salas, reinicio limpio del formulario al abrir nueva sala y retorno a detalle al cancelar edición.
+- **Pruebas ejecutadas:**
+  - Validación unitaria de `scheduleSlots.js` con `node --input-type=module` (zonas horarias `America/Lima`, horarios pasados/disponibles, formato 12h y resumen): 100% aprobada.
+  - Exportación nativa Android (`npm run export:android` en `apps/mobile`): aprobada sin errores (`789` módulos empaquetados).
+
 ## Trabajo pospuesto
 
 Matchmaking instantáneo como recorrido principal, más deportes, clasificación global prominente, peer review avanzado, temporadas, estadísticas individuales en vivo, B2B, reservas/pagos, microservicios y escalado distribuido. Reconsiderarlos por evidencia de uso y capacidad, no por tener diseños disponibles.
