@@ -461,6 +461,17 @@ MS-01 a MS-05, MS-07 y MS-08 implementados. MS-06 mantiene pendiente el almacena
 - **Pruebas ejecutadas:**
   - Exportación nativa Android (`npm run export:android` en `apps/mobile`): aprobada sin errores (`786` módulos empaquetados en `dist`).
 
+### Evidencia Estandarización Light Mode en Detalle de Sala y Chat (`CompetitionScreen.js` y `CompetitionChat.js`) — 8 de diciembre de 2026
+
+- **Objetivo cumplido:**
+  - Estandarización visual completa del detalle de sala (`CompetitionScreen.js`) y del chat de convocatoria (`CompetitionChat.js`) al sistema Light Mode deportivo (`theme.js`), eliminando los bloques oscuros residuales (`#0A130F`, `rgba(29, 32, 38, 0.88)`, `#0f172a`), la tarjeta inferior vacía para invitados y el solapamiento con la barra de estado en Android.
+- **Cambios realizados:**
+  - `apps/mobile/src/screens/CompetitionScreen.js`: migración de todos los estilos de detalle de sala, equipos A/B, filas de jugadores, botones de ingreso/control, formularios y `DateTimePicker` (`themeVariant="light"`) a tokens de `THEME`; ocultamiento de `bottomControlDock` cuando no hay controles visibles para el usuario.
+  - `apps/mobile/src/screens/CompetitionChat.js`: rediseño completo del chat en vivo al sistema claro con header táctico, indicador de estado de conexión y burbujas diferenciadas.
+  - `apps/mobile/App.js` y `apps/mobile/src/screens/LobbyRoomScreen.js`: compensación de `StatusBar.currentHeight` en Android para evitar solapamiento del header superior con la barra de estado y contraste de texto en pantalla de error de sesión.
+- **Pruebas ejecutadas:**
+  - Validación de sintaxis JSX con `@babel/core` en los 4 archivos modificados (`PARSE OK`) y verificación automática de ausencia de colores oscuros residuales.
+
 ## Trabajo pospuesto
 
 Matchmaking instantáneo como recorrido principal, más deportes, clasificación global prominente, peer review avanzado, temporadas, estadísticas individuales en vivo, B2B, reservas/pagos, microservicios y escalado distribuido. Reconsiderarlos por evidencia de uso y capacidad, no por tener diseños disponibles.

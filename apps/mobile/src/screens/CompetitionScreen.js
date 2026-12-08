@@ -939,7 +939,7 @@ export default function CompetitionScreen({
                       mode={picker}
                       display={Platform.OS === 'ios' ? 'spinner' : 'default'}
                       timeZoneName="America/Lima"
-                      themeVariant="dark"
+                      themeVariant="light"
                       onChange={selectDate}
                     />
                     <Button title="Confirmar Fecha / Hora" secondary onPress={() => setPicker(null)} />
@@ -1426,6 +1426,7 @@ export default function CompetitionScreen({
             </View>
 
             {/* 3. Captain Control Panel & Status Bottom Dock */}
+            {(room.status === 'CANCELLED' || own || !preparing) && (
             <View style={styles.bottomControlDock}>
               {room.status === 'CANCELLED' ? (
                 <Text style={styles.muted}>{room.cancelReason || 'Convocatoria cerrada'}</Text>
@@ -1554,6 +1555,7 @@ export default function CompetitionScreen({
                 </>
               )}
             </View>
+            )}
           </>
         )}
       </ScrollView>
@@ -1641,11 +1643,11 @@ export default function CompetitionScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: THEME.colors.surfaceLowest
+    backgroundColor: THEME.colors.bgCanvas
   },
   content: {
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 12,
     paddingBottom: 36,
     gap: 12
   },
@@ -1656,31 +1658,32 @@ const styles = StyleSheet.create({
     marginBottom: 4
   },
   backIconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: THEME.colors.surfaceContainer,
+    width: 40,
+    height: 40,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.cardBg,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   backIconText: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.textPrimary,
     fontSize: 18,
-    fontWeight: '900'
+    fontWeight: '800'
   },
   subPageKicker: {
-    color: THEME.colors.neonPitch,
-    fontSize: 9.5,
+    color: THEME.colors.primary,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 1.1
+    letterSpacing: 1
   },
   subPageTitle: {
-    color: THEME.colors.onSurface,
-    fontSize: 17,
-    fontWeight: '900',
-    letterSpacing: 0.4
+    color: THEME.colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '800',
+    letterSpacing: 0.2
   },
 
   // 1. HUD HEADER & LAUNCHPAD
@@ -2120,16 +2123,16 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap'
   },
   formatPill: {
-    backgroundColor: 'rgba(0, 255, 135, 0.14)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 5
+    backgroundColor: THEME.colors.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: THEME.radius.sm
   },
   formatPillText: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 0.7
+    color: THEME.colors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6
   },
   codeTagSmall: {
     color: THEME.colors.onSurfaceVariant,
@@ -2335,33 +2338,34 @@ const styles = StyleSheet.create({
     fontWeight: '900'
   },
 
-  // DETALLE DE SALA: TACTICAL PITCH SPLIT VIEW
+  // DETALLE DE SALA: LIGHT MODE DEPORTIVO ESTANDARIZADO
   roomHeaderCard: {
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 16,
-    padding: 15,
-    gap: 8,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
+    padding: THEME.spacing.lg,
+    gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.2)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   copyCodePillBtn: {
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: THEME.radius.sm,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.3)'
+    borderColor: 'rgba(15, 92, 51, 0.22)'
   },
   copyCodePillText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 11.5,
-    fontWeight: '900',
-    letterSpacing: 0.8
+    fontWeight: '800',
+    letterSpacing: 0.6
   },
   detailVenueTitle: {
-    color: THEME.colors.onSurface,
-    fontSize: 18,
-    fontWeight: '900'
+    color: THEME.colors.textPrimary,
+    fontSize: 19,
+    fontWeight: '800'
   },
   detailTimeAndStatusRow: {
     flexDirection: 'row',
@@ -2370,34 +2374,39 @@ const styles = StyleSheet.create({
     marginTop: 2
   },
   detailScheduleBadge: {
-    backgroundColor: THEME.colors.surfaceContainer,
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6
+    paddingVertical: 6,
+    borderRadius: THEME.radius.sm,
+    borderWidth: 1,
+    borderColor: THEME.colors.border
   },
   detailScheduleText: {
-    color: THEME.colors.neonSecondary,
-    fontSize: 11.5,
-    fontWeight: '800'
+    color: THEME.colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '700'
   },
   detailStateBadge: {
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.primaryLight,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6
+    paddingVertical: 6,
+    borderRadius: THEME.radius.sm
   },
   detailStateText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 11,
-    fontWeight: '900'
+    fontWeight: '800',
+    letterSpacing: 0.4
   },
   detailQuickActionsBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.cardElevated,
     padding: 8,
-    borderRadius: 10,
+    borderRadius: THEME.radius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     marginTop: 4,
     gap: 8
   },
@@ -2406,73 +2415,78 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: THEME.colors.neonPitch,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 7,
+    backgroundColor: THEME.colors.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: THEME.radius.sm,
     gap: 6
   },
   openChatNeonIcon: {
     fontSize: 13
   },
   openChatNeonText: {
-    color: THEME.colors.surfaceLowest,
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 0.5
+    color: THEME.colors.textOnPrimary,
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.4
   },
   guestNoticePill: {
     flex: 1,
     paddingHorizontal: 8
   },
   guestNoticeText: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 11,
+    color: THEME.colors.textSecondary,
+    fontSize: 12,
     fontWeight: '600'
   },
   shareLinkBtn: {
-    backgroundColor: THEME.colors.surfaceContainer,
+    backgroundColor: THEME.colors.cardBg,
     paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 7,
+    paddingVertical: 9,
+    borderRadius: THEME.radius.sm,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)'
+    borderColor: THEME.colors.border
   },
   shareLinkBtnText: {
-    color: THEME.colors.onSurface,
-    fontSize: 11,
-    fontWeight: '800'
+    color: THEME.colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '700'
   },
   tacticalPitchContainer: {
-    backgroundColor: '#0A130F',
-    borderRadius: 16,
-    padding: 12,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
+    padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.18)',
-    gap: 10
+    borderColor: THEME.colors.border,
+    gap: 12,
+    ...THEME.shadows.sm
   },
   teamSectionBlock: {
-    gap: 6
+    gap: 8
   },
   teamHeaderBarA: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: THEME.colors.surfaceLow,
-    padding: 10,
-    borderRadius: 10,
-    borderLeftWidth: 3,
-    borderLeftColor: THEME.colors.neonPitch
+    backgroundColor: THEME.colors.primaryLight,
+    padding: 12,
+    borderRadius: THEME.radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(15, 92, 51, 0.16)',
+    borderLeftWidth: 4,
+    borderLeftColor: THEME.colors.primary
   },
   teamHeaderBarB: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: THEME.colors.surfaceLow,
-    padding: 10,
-    borderRadius: 10,
-    borderLeftWidth: 3,
-    borderLeftColor: THEME.colors.coralError
+    backgroundColor: THEME.colors.dangerLight,
+    padding: 12,
+    borderRadius: THEME.radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(220, 38, 38, 0.16)',
+    borderLeftWidth: 4,
+    borderLeftColor: THEME.colors.danger
   },
   teamHeaderLeft: {
     flexDirection: 'row',
@@ -2480,71 +2494,74 @@ const styles = StyleSheet.create({
     gap: 10
   },
   teamCircleA: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: THEME.colors.neonPitch,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: THEME.colors.primary,
     alignItems: 'center',
     justifyContent: 'center'
   },
   teamCircleTextA: {
-    color: THEME.colors.surfaceLowest,
+    color: THEME.colors.textOnPrimary,
     fontSize: 13,
-    fontWeight: '900'
+    fontWeight: '800'
   },
   teamCircleB: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: THEME.colors.coralError,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: THEME.colors.danger,
     alignItems: 'center',
     justifyContent: 'center'
   },
   teamCircleTextB: {
-    color: '#690005',
+    color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '900'
+    fontWeight: '800'
   },
   teamNameTitle: {
-    color: THEME.colors.onSurface,
-    fontSize: 14,
+    color: THEME.colors.textPrimary,
+    fontSize: 14.5,
     fontWeight: '800'
   },
   teamCountSubA: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10.5,
+    color: THEME.colors.primary,
+    fontSize: 11.5,
     fontWeight: '700'
   },
   teamCountSubB: {
-    color: THEME.colors.coralError,
-    fontSize: 10.5,
+    color: THEME.colors.danger,
+    fontSize: 11.5,
     fontWeight: '700'
   },
   teamOvrRight: {
     alignItems: 'flex-end'
   },
   teamOvrLabel: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 9,
-    fontWeight: '800'
+    color: THEME.colors.textSecondary,
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.4
   },
   teamOvrValA: {
-    color: THEME.colors.neonPitch,
-    fontSize: 12,
-    fontWeight: '900'
+    color: THEME.colors.primary,
+    fontSize: 12.5,
+    fontWeight: '800'
   },
   teamOvrValB: {
-    color: THEME.colors.coralError,
-    fontSize: 12,
-    fontWeight: '900'
+    color: THEME.colors.danger,
+    fontSize: 12.5,
+    fontWeight: '800'
   },
   slotRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: 'rgba(29, 32, 38, 0.88)',
-    padding: 9,
-    borderRadius: 8,
+    backgroundColor: THEME.colors.cardElevated,
+    padding: 10,
+    borderRadius: THEME.radius.md,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
     flexWrap: 'wrap',
     gap: 8
   },
@@ -2558,27 +2575,27 @@ const styles = StyleSheet.create({
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center'
   },
   dorsalTextA: {
-    color: THEME.colors.neonPitch,
-    fontSize: 11,
-    fontWeight: '900'
+    color: THEME.colors.primary,
+    fontSize: 11.5,
+    fontWeight: '800'
   },
   dorsalCircleB: {
     width: 30,
     height: 30,
     borderRadius: 15,
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.dangerLight,
     alignItems: 'center',
     justifyContent: 'center'
   },
   dorsalTextB: {
-    color: THEME.colors.coralError,
-    fontSize: 11,
-    fontWeight: '900'
+    color: THEME.colors.danger,
+    fontSize: 11.5,
+    fontWeight: '800'
   },
   playerNameWithCapRow: {
     flexDirection: 'row',
@@ -2586,63 +2603,63 @@ const styles = StyleSheet.create({
     gap: 6
   },
   slotPlayerName: {
-    color: THEME.colors.onSurface,
-    fontSize: 13.5,
+    color: THEME.colors.textPrimary,
+    fontSize: 14,
     fontWeight: '700',
     flexShrink: 1
   },
   capBadgeA: {
-    backgroundColor: 'rgba(0, 255, 135, 0.2)',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4
+    backgroundColor: THEME.colors.primary,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: THEME.radius.xs
   },
   capBadgeTextA: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.textOnPrimary,
     fontSize: 9,
-    fontWeight: '900'
+    fontWeight: '800'
   },
   capBadgeB: {
-    backgroundColor: THEME.colors.coralErrorBg,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4
+    backgroundColor: THEME.colors.danger,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: THEME.radius.xs
   },
   capBadgeTextB: {
-    color: THEME.colors.coralError,
+    color: '#FFFFFF',
     fontSize: 9,
-    fontWeight: '900'
+    fontWeight: '800'
   },
   slotPlayerMeta: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 10.5
+    color: THEME.colors.textSecondary,
+    fontSize: 11.5
   },
   readyStatusTag: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 5
+    borderRadius: THEME.radius.sm
   },
   readyTagOn: {
-    backgroundColor: 'rgba(0, 255, 135, 0.16)'
+    backgroundColor: THEME.colors.successLight
   },
   readyTagOnB: {
-    backgroundColor: THEME.colors.coralErrorBg
+    backgroundColor: THEME.colors.dangerLight
   },
   readyTagOff: {
-    backgroundColor: THEME.colors.surfaceHigh
+    backgroundColor: THEME.colors.cardHighest
   },
   readyStatusTagText: {
-    fontSize: 10,
-    fontWeight: '900'
+    fontSize: 10.5,
+    fontWeight: '800'
   },
   readyTextOn: {
-    color: THEME.colors.neonPitch
+    color: THEME.colors.primary
   },
   readyTextOnB: {
-    color: THEME.colors.coralError
+    color: THEME.colors.danger
   },
   readyTextOff: {
-    color: THEME.colors.onSurfaceVariant
+    color: THEME.colors.textSecondary
   },
   transferBtnsRow: {
     flexDirection: 'row',
@@ -2652,43 +2669,47 @@ const styles = StyleSheet.create({
     paddingTop: 4
   },
   transferMiniBtn: {
-    backgroundColor: THEME.colors.surfaceHigh,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 5
+    backgroundColor: THEME.colors.cardBg,
+    borderWidth: 1,
+    borderColor: THEME.colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: THEME.radius.sm
   },
   transferMiniText: {
-    color: THEME.colors.onSurface,
-    fontSize: 10,
-    fontWeight: '800'
+    color: THEME.colors.textPrimary,
+    fontSize: 11,
+    fontWeight: '700'
   },
   joinSlotGhostBtnA: {
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderStyle: 'dashed',
-    borderColor: 'rgba(0, 255, 135, 0.45)',
-    backgroundColor: 'rgba(0, 255, 135, 0.07)',
-    paddingVertical: 11,
-    borderRadius: 8,
+    borderColor: THEME.colors.primary,
+    backgroundColor: THEME.colors.primaryLight,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: THEME.radius.md,
     alignItems: 'center'
   },
   joinSlotGhostTextA: {
-    color: THEME.colors.neonPitch,
-    fontSize: 12,
-    fontWeight: '800'
+    color: THEME.colors.primary,
+    fontSize: 13,
+    fontWeight: '700'
   },
   joinSlotGhostBtnB: {
-    borderWidth: 1,
+    borderWidth: 1.2,
     borderStyle: 'dashed',
-    borderColor: 'rgba(255, 180, 171, 0.45)',
-    backgroundColor: 'rgba(147, 0, 10, 0.15)',
-    paddingVertical: 11,
-    borderRadius: 8,
+    borderColor: THEME.colors.danger,
+    backgroundColor: THEME.colors.dangerLight,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    borderRadius: THEME.radius.md,
     alignItems: 'center'
   },
   joinSlotGhostTextB: {
-    color: THEME.colors.coralError,
-    fontSize: 12,
-    fontWeight: '800'
+    color: THEME.colors.danger,
+    fontSize: 13,
+    fontWeight: '700'
   },
   vsCenterDivider: {
     alignItems: 'center',
@@ -2701,48 +2722,51 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)'
+    backgroundColor: THEME.colors.border
   },
   vsCenterPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: THEME.colors.surfaceLowest,
+    backgroundColor: THEME.colors.cardElevated,
     paddingHorizontal: 14,
     paddingVertical: 5,
     borderRadius: THEME.radius.pill,
     gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.12)'
+    borderColor: THEME.colors.border
   },
   vsSideTextA: {
-    color: THEME.colors.neonPitch,
-    fontSize: 10.5,
-    fontWeight: '900'
+    color: THEME.colors.primary,
+    fontSize: 11,
+    fontWeight: '800'
   },
   vsCoreBox: {
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.cardBg,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 4
+    borderRadius: THEME.radius.xs,
+    borderWidth: 1,
+    borderColor: THEME.colors.border
   },
   vsCoreText: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.textPrimary,
     fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1
+    fontWeight: '800',
+    letterSpacing: 0.8
   },
   vsSideTextB: {
-    color: THEME.colors.coralError,
-    fontSize: 10.5,
-    fontWeight: '900'
+    color: THEME.colors.danger,
+    fontSize: 11,
+    fontWeight: '800'
   },
   bottomControlDock: {
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 16,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
     padding: 14,
     gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   subActionsDockRow: {
     flexDirection: 'row',
@@ -2755,128 +2779,130 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4
   },
   dockSubBtnText: {
-    color: THEME.colors.onSurfaceVariant,
-    fontSize: 12,
+    color: THEME.colors.textSecondary,
+    fontSize: 12.5,
     fontWeight: '700'
   },
   dockLeaveText: {
-    color: THEME.colors.coralError,
-    fontSize: 12,
-    fontWeight: '800'
+    color: THEME.colors.danger,
+    fontSize: 12.5,
+    fontWeight: '700'
   },
   manageRolesExpanded: {
     gap: 10,
-    paddingTop: 8,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.06)'
+    borderTopColor: THEME.colors.border
   },
 
   // COMMON COMPONENTS & FORMS
   sectionCard: {
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 14,
-    padding: 15,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
+    padding: 16,
     gap: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   formSectionCard: {
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 16,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
     padding: 16,
     gap: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   formatOptionBtn: {
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 10,
-    backgroundColor: THEME.colors.surfaceContainer,
+    borderRadius: THEME.radius.md,
+    backgroundColor: THEME.colors.cardElevated,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)'
+    borderColor: THEME.colors.border
   },
   formatOptionBtnActive: {
-    backgroundColor: THEME.colors.neonPitch,
-    borderColor: THEME.colors.neonPitch
+    backgroundColor: THEME.colors.primary,
+    borderColor: THEME.colors.primary
   },
   formatOptionText: {
-    color: THEME.colors.onSurface,
-    fontSize: 12.5,
-    fontWeight: '800'
+    color: THEME.colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700'
   },
   formatOptionTextActive: {
-    color: THEME.colors.surfaceLowest,
-    fontWeight: '900'
+    color: THEME.colors.textOnPrimary,
+    fontWeight: '800'
   },
   selectedDistrictBanner: {
-    backgroundColor: 'rgba(0, 255, 135, 0.12)',
-    padding: 10,
-    borderRadius: 10,
+    backgroundColor: THEME.colors.primaryLight,
+    padding: 12,
+    borderRadius: THEME.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.3)'
+    borderColor: 'rgba(15, 92, 51, 0.22)'
   },
   selectedDistrictText: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 13,
-    fontWeight: '800'
+    fontWeight: '700'
   },
   districtResultCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: THEME.colors.surfaceContainer,
+    backgroundColor: THEME.colors.cardElevated,
     padding: 13,
-    borderRadius: 10,
+    borderRadius: THEME.radius.md,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)'
+    borderColor: THEME.colors.border
   },
   districtPickArrow: {
-    color: THEME.colors.neonPitch,
-    fontSize: 11.5,
+    color: THEME.colors.primary,
+    fontSize: 12,
     fontWeight: '800'
   },
   finalScoreBig: {
-    color: THEME.colors.neonPitch,
+    color: THEME.colors.primary,
     fontSize: 30,
     fontWeight: '900',
     textAlign: 'center',
     marginVertical: 4
   },
   heading: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.textPrimary,
     fontSize: 16,
     fontWeight: '800'
   },
   text: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.textPrimary,
     fontSize: 14,
     flexShrink: 1
   },
   muted: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 12.5,
     lineHeight: 18,
     flexShrink: 1
   },
   label: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 11,
     fontWeight: '800',
-    letterSpacing: 0.7,
+    letterSpacing: 0.6,
     marginBottom: 4
   },
   fieldContainer: {
     gap: 4
   },
   input: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.textPrimary,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 10,
+    borderColor: THEME.colors.border,
+    borderRadius: THEME.radius.md,
     padding: 13,
     fontSize: 14,
-    backgroundColor: THEME.colors.surfaceContainer
+    backgroundColor: THEME.colors.cardElevated
   },
   row: {
     flexDirection: 'row',
@@ -2884,8 +2910,8 @@ const styles = StyleSheet.create({
     gap: 8
   },
   button: {
-    backgroundColor: THEME.colors.surfaceHigh,
-    borderRadius: 10,
+    backgroundColor: THEME.colors.cardElevated,
+    borderRadius: THEME.radius.md,
     paddingVertical: 12,
     paddingHorizontal: 14,
     alignItems: 'center',
@@ -2893,60 +2919,60 @@ const styles = StyleSheet.create({
     minHeight: 46
   },
   primaryAction: {
-    backgroundColor: THEME.colors.neonPitch
+    backgroundColor: THEME.colors.primary
   },
   primaryActionText: {
-    color: THEME.colors.surfaceLowest,
-    fontWeight: '900',
+    color: THEME.colors.textOnPrimary,
+    fontWeight: '800',
     fontSize: 13.5,
-    letterSpacing: 0.6
+    letterSpacing: 0.4
   },
   dangerAction: {
-    backgroundColor: THEME.colors.coralErrorBg,
+    backgroundColor: THEME.colors.dangerLight,
     borderWidth: 1,
-    borderColor: THEME.colors.coralError
+    borderColor: THEME.colors.danger
   },
   dangerActionText: {
-    color: THEME.colors.coralError,
-    fontWeight: '900'
+    color: THEME.colors.danger,
+    fontWeight: '800'
   },
   secondary: {
-    backgroundColor: THEME.colors.surfaceHigh,
+    backgroundColor: THEME.colors.cardBg,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)'
+    borderColor: THEME.colors.border
   },
   buttonText: {
-    color: THEME.colors.onSurface,
-    fontWeight: '800',
+    color: THEME.colors.textPrimary,
+    fontWeight: '700',
     fontSize: 13,
     textAlign: 'center'
   },
   errorBox: {
-    backgroundColor: THEME.colors.coralErrorBg,
-    borderRadius: 10,
+    backgroundColor: THEME.colors.dangerLight,
+    borderRadius: THEME.radius.md,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255, 180, 171, 0.4)',
+    borderColor: 'rgba(220, 38, 38, 0.28)',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8
   },
   error: {
-    color: THEME.colors.coralError,
+    color: THEME.colors.dangerDark,
     fontSize: 12.5,
     flex: 1
   },
   retryBtn: {
-    backgroundColor: 'rgba(255, 180, 171, 0.2)',
+    backgroundColor: THEME.colors.danger,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 6
+    borderRadius: THEME.radius.sm
   },
   retryBtnText: {
     color: '#FFFFFF',
     fontSize: 11.5,
-    fontWeight: '800'
+    fontWeight: '700'
   },
   centerBox: {
     paddingVertical: 40,
@@ -2955,17 +2981,17 @@ const styles = StyleSheet.create({
     gap: 12
   },
   loadingText: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 13.5,
     textAlign: 'center'
   },
   emptyCard: {
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 16,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
     padding: 22,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)',
+    borderColor: THEME.colors.border,
     marginVertical: 6,
     gap: 8
   },
@@ -2974,32 +3000,33 @@ const styles = StyleSheet.create({
     marginBottom: 2
   },
   emptyTitle: {
-    color: THEME.colors.onSurface,
+    color: THEME.colors.textPrimary,
     fontSize: 16,
     fontWeight: '800',
     textAlign: 'center'
   },
   emptySubtitle: {
-    color: THEME.colors.onSurfaceVariant,
+    color: THEME.colors.textSecondary,
     fontSize: 12.5,
     textAlign: 'center',
     lineHeight: 18
   },
   codeContainer: {
-    backgroundColor: THEME.colors.surfaceLow,
-    borderRadius: 16,
+    backgroundColor: THEME.colors.cardBg,
+    borderRadius: THEME.radius.lg,
     padding: 16,
     gap: 12,
     marginTop: 4,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.06)'
+    borderColor: THEME.colors.border,
+    ...THEME.shadows.sm
   },
   matchNoticeBox: {
-    backgroundColor: 'rgba(0, 255, 135, 0.1)',
-    borderRadius: 10,
+    backgroundColor: THEME.colors.primaryLight,
+    borderRadius: THEME.radius.md,
     padding: 12,
     borderWidth: 1,
-    borderColor: 'rgba(0, 255, 135, 0.3)'
+    borderColor: 'rgba(15, 92, 51, 0.25)'
   },
   sheetOptionRow: {
     flexDirection: 'row',

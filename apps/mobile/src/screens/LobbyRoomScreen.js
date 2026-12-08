@@ -10,7 +10,8 @@ import {
   Alert,
   Share,
   KeyboardAvoidingView,
-  Platform
+  Platform,
+  StatusBar
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -555,7 +556,8 @@ export default function LobbyRoomScreen({ lobby, user, onBack, onStartSquadRadar
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: THEME.colors.bgCanvas
+    backgroundColor: THEME.colors.bgCanvas,
+    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 0
   },
   topHeader: {
     flexDirection: 'row',

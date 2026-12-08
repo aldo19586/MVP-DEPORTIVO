@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, View, SafeAreaView, ActivityIndicator, Text, Pressable, TouchableOpacity } from 'react-native';
+import { StyleSheet, View, SafeAreaView, ActivityIndicator, Text, Pressable, TouchableOpacity, Platform, StatusBar as RNStatusBar } from 'react-native';
 import { registerRootComponent } from 'expo';
 import { StatusBar } from 'expo-status-bar';
 import * as Haptics from 'expo-haptics';
@@ -471,7 +471,7 @@ export default function App() {
 
   if (sessionError) return (
     <SafeAreaView style={styles.loadingContainer}>
-      <Text style={{ color: '#fff', textAlign: 'center', margin: 24 }}>{sessionError}</Text>
+      <Text style={{ color: THEME.colors.textPrimary, textAlign: 'center', margin: 24 }}>{sessionError}</Text>
       <Pressable accessibilityRole="button" onPress={() => setRestoreAttempt(value => value + 1)}>
         <Text style={{ color: THEME.colors.primary, padding: 16 }}>Reintentar</Text>
       </Pressable>
@@ -972,6 +972,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: THEME.colors.bgCanvas,
+    paddingTop: Platform.OS === 'android' ? RNStatusBar.currentHeight || 24 : 0,
   },
   stickyQueueBar: {
     flexDirection: 'row',
