@@ -165,6 +165,15 @@ export default function CompetitionScreen({
           await open(res.competition);
         }
       } catch (e) {
+        try {
+          const meRes = await api.me();
+          if (meRes?.user && onUserUpdated) {
+            onUserUpdated(meRes.user, { skipAutoOpen: true });
+            if (meRes.user.matchmakingStatus !== 'IN_ROOM') {
+              return;
+            }
+          }
+        } catch {}
         Alert.alert('Aviso', e.message || 'No se pudo abrir tu sala asignada.');
       } finally {
         setBusy(false);
@@ -393,6 +402,18 @@ export default function CompetitionScreen({
       const result = await api.competitionCommand(name, pending.current.payload);
       pending.current = null;
       if (!mounted.current) return;
+      if (result?.user && onUserUpdated) {
+        onUserUpdated(result.user, { skipAutoOpen: true });
+      } else if (name === 'leave' && onUserUpdated && user) {
+        onUserUpdated(
+          {
+            ...user,
+            matchmakingStatus: 'IDLE',
+            activeCompetitionId: null,
+          },
+          { skipAutoOpen: true }
+        );
+      }
       if (name === 'leave') {
         setRoom(null);
         setPage('list');

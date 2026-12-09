@@ -398,3 +398,132 @@ test('transitions automatically to IN_ROOM on competition create/join and back t
   `], { cwd: PROJECT_ROOT, env: sandbox.env, encoding: 'utf8', timeout: 20000 });
   assert.equal(prep.status, 0, prep.stderr);
 });
+
+test('emits matchmakingStatusUpdated and returns updated user when host transfers role and leaves competition', async (t) => {
+  const sandbox = createSandbox(t);
+  const server = await startTestServer(sandbox);
+
+  const waitForStatus = (socket, expectedStatus) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        socket.off('matchmakingStatusUpdated', handler);
+        reject(new Error(`Timeout waiting for matchmakingStatusUpdated=${expectedStatus}`));
+      }, 5000);
+      const handler = (payload) => {
+        if (payload?.matchmakingStatus === expectedStatus) {
+          clearTimeout(timer);
+          socket.off('matchmakingStatusUpdated', handler);
+          resolve(payload);
+        }
+      };
+      socket.on('matchmakingStatusUpdated', handler);
+    });
+
+  const connectSocket = (token) =>
+    new Promise((resolve, reject) => {
+      const socket = io(server.url, {
+        autoConnect: false,
+        transports: ['websocket'],
+        reconnection: false,
+        auth: { token }
+      });
+      const timer = setTimeout(() => reject(new Error('Socket connect timeout')), 5000);
+      socket.on('connect', () => { clearTimeout(timer); resolve(socket); });
+      socket.on('connect_error', (err) => { clearTimeout(timer); reject(err); });
+      socket.connect();
+    });
+
+  let hostSocket;
+  let guestSocket;
+  try {
+    const host = await registerAndOnboardPlayer(server, 'HostTransferLeave', '7171', 'Surco, Lima', 'MED');
+    const guest = await registerAndOnboardPlayer(server, 'GuestTransferLeave', '7272', 'Surco, Lima', 'DEL');
+
+    hostSocket = await connectSocket(host.token);
+    guestSocket = await connectSocket(guest.token);
+
+    // 1. Host crea la sala -> recibe IN_ROOM por socket y en respuesta HTTP
+    const hostInRoomPromise = waitForStatus(hostSocket, 'IN_ROOM');
+    const createRes = await rawRequest(server, 'POST', '/competitions/commands/create', {
+      requestId: randomUUID(),
+      countryCode: 'PE',
+      sportId: 'futbol',
+      formatId: '5v5',
+      scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+      timeZone: 'America/Lima',
+      venue: { name: 'Complejo Surco', address: 'Av. Benavides 456', districtId: '1' }
+    }, host.token);
+    assert.equal(createRes.status, 200);
+    assert.equal(createRes.data.user.matchmakingStatus, 'IN_ROOM');
+    let room = createRes.data.data;
+    const hostInRoomEvt = await hostInRoomPromise;
+    assert.equal(hostInRoomEvt.activeCompetitionId, room.id);
+
+    // 2. Guest se une a teamB -> recibe IN_ROOM por socket
+    const guestInRoomPromise = waitForStatus(guestSocket, 'IN_ROOM');
+    const joinRes = await rawRequest(server, 'POST', '/competitions/commands/join', {
+      requestId: randomUUID(),
+      code: room.code,
+      team: 'teamB',
+      expectedRevision: room.revision
+    }, guest.token);
+    assert.equal(joinRes.status, 200);
+    assert.equal(joinRes.data.user.matchmakingStatus, 'IN_ROOM');
+    room = joinRes.data.data;
+    const guestInRoomEvt = await guestInRoomPromise;
+    assert.equal(guestInRoomEvt.activeCompetitionId, room.id);
+
+    // 3. Host asigna el rol de anfitrión a Guest
+    const transferRes = await rawRequest(server, 'POST', '/competitions/commands/transferHost', {
+      requestId: randomUUID(),
+      competitionId: room.id,
+      targetUserId: guest.user.id,
+      expectedRevision: room.revision
+    }, host.token);
+    assert.equal(transferRes.status, 200);
+    room = transferRes.data.data;
+    assert.equal(room.hostUserId, guest.user.id);
+
+    // 4. Host original abandona la sala -> recibe IDLE por socket y en respuesta HTTP
+    const hostIdlePromise = waitForStatus(hostSocket, 'IDLE');
+    const leaveRes = await rawRequest(server, 'POST', '/competitions/commands/leave', {
+      requestId: randomUUID(),
+      competitionId: room.id,
+      expectedRevision: room.revision
+    }, host.token);
+    assert.equal(leaveRes.status, 200);
+    assert.equal(leaveRes.data.user.matchmakingStatus, 'IDLE');
+    assert.equal(leaveRes.data.user.activeCompetitionId, null);
+    room = leaveRes.data.data;
+
+    const hostIdleEvt = await hostIdlePromise;
+    assert.equal(hostIdleEvt.matchmakingStatus, 'IDLE');
+    assert.equal(hostIdleEvt.activeCompetitionId, null);
+    assert.equal(hostIdleEvt.user.matchmakingStatus, 'IDLE');
+    assert.equal(hostIdleEvt.user.activeCompetitionId, null);
+
+    // Guest sigue en IN_ROOM
+    const guestMe = await rawRequest(server, 'GET', '/auth/me', null, guest.token);
+    assert.equal(guestMe.data.user.matchmakingStatus, 'IN_ROOM');
+    assert.equal(guestMe.data.user.activeCompetitionId, room.id);
+
+    // 5. Nuevo host cancela la sala -> recibe IDLE por socket
+    const guestIdlePromise = waitForStatus(guestSocket, 'IDLE');
+    const cancelRes = await rawRequest(server, 'POST', '/competitions/commands/cancel', {
+      requestId: randomUUID(),
+      competitionId: room.id,
+      expectedRevision: room.revision,
+      reason: 'Cancelada por el nuevo host'
+    }, guest.token);
+    assert.equal(cancelRes.status, 200);
+    assert.equal(cancelRes.data.user.matchmakingStatus, 'IDLE');
+
+    const guestIdleEvt = await guestIdlePromise;
+    assert.equal(guestIdleEvt.matchmakingStatus, 'IDLE');
+    assert.equal(guestIdleEvt.activeCompetitionId, null);
+  } finally {
+    if (hostSocket) hostSocket.disconnect();
+    if (guestSocket) guestSocket.disconnect();
+    await server.stop();
+  }
+});

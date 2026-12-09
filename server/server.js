@@ -11,7 +11,7 @@ import { issueToken, authRateLimiter } from './auth.js';
 import { apiAccess, ownParam, ownRead, ownBody, matchAccess, isParticipant } from './access.js';
 import { VENUES, getVenueSlots } from './venues.js';
 import { runtimeConfig } from './config.js';
-import { competitionRouter, competitionCommand, runPersistentMatchmaking } from './competitions.js';
+import { competitionRouter, competitionCommand, runPersistentMatchmaking, reconcileUserMatchmakingStatus } from './competitions.js';
 import { createRealtime, ADMIN_ROOM } from './realtime.js';
 import { sessionEvents } from './sessionEvents.js';
 import { installSocketAccess } from './socketAccess.js';
@@ -90,7 +90,7 @@ function broadcastPeerReviewAssignments(match) {
 
 // ---------------- REST API ----------------
 
-app.get('/api/auth/me', (req, res) => res.json({ user: toClientUser(db.getUser(req.user.userId)) }));
+app.get('/api/auth/me', (req, res) => res.json({ user: toClientUser(reconcileUserMatchmakingStatus(req.user.userId)) }));
 app.post('/api/auth/logout', (req, res) => {
   db.revokeSessions(req.user.userId);
   res.json({ success: true });

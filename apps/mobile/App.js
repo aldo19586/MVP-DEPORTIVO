@@ -852,7 +852,7 @@ export default function App() {
                 setCurrentUser(updatedUser);
                 currentUserRef.current = updatedUser;
                 storage.saveUserSession(updatedUser).catch(() => {});
-                if (updatedUser.matchmakingStatus === 'IN_ROOM' && updatedUser.activeCompetitionId) {
+                if (!options.skipAutoOpen && updatedUser.matchmakingStatus === 'IN_ROOM' && updatedUser.activeCompetitionId) {
                   setTargetCompetitionId(updatedUser.activeCompetitionId);
                   setTargetCompetitionCode(null);
                 }
@@ -888,7 +888,7 @@ export default function App() {
                 setCurrentUser(updatedUser);
                 currentUserRef.current = updatedUser;
                 storage.saveUserSession(updatedUser).catch(() => {});
-                if (updatedUser.matchmakingStatus === 'IN_ROOM' && updatedUser.activeCompetitionId) {
+                if (!options.skipAutoOpen && updatedUser.matchmakingStatus === 'IN_ROOM' && updatedUser.activeCompetitionId) {
                   setTargetCompetitionId(updatedUser.activeCompetitionId);
                   setTargetCompetitionCode(null);
                 }
@@ -919,7 +919,7 @@ export default function App() {
                 setCurrentUser(updatedUser);
                 currentUserRef.current = updatedUser;
                 storage.saveUserSession(updatedUser).catch(() => {});
-                if (updatedUser.matchmakingStatus === 'IN_ROOM' && updatedUser.activeCompetitionId) {
+                if (!options.skipAutoOpen && updatedUser.matchmakingStatus === 'IN_ROOM' && updatedUser.activeCompetitionId) {
                   setTargetCompetitionId(updatedUser.activeCompetitionId);
                   setTargetCompetitionCode(null);
                 }

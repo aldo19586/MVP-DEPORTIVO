@@ -6,6 +6,49 @@ import { validateCompetitionCommand, outcomeFromScore } from '../shared/competit
 import districts from './peru_districts.json' with { type: 'json' };
 import { competitionEvents } from './competitionEvents.js';
 import { competitionChatRouter } from './competitionChat.js';
+import { toClientUser } from './userDto.js';
+
+const ACTIVE_COMPETITION_STATUSES = new Set(['OPEN', 'FULL', 'IN_PROGRESS', 'RESULT_PENDING', 'DISPUTED']);
+
+function findActiveCompetitionForUser(userId, excludeCompetitionId = null) {
+  for (const room of db.competitions.values()) {
+    if (excludeCompetitionId && room.id === excludeCompetitionId) continue;
+    if (!ACTIVE_COMPETITION_STATUSES.has(room.status)) continue;
+    if ([...room.teamA, ...room.teamB].some(member => member.id === userId)) {
+      return room;
+    }
+  }
+  return null;
+}
+
+function releaseUserFromCompetitionStatus(userId, excludeCompetitionId = null) {
+  const otherActive = findActiveCompetitionForUser(userId, excludeCompetitionId);
+  if (otherActive) {
+    db.updateUserMatchmakingStatus(userId, {
+      status: 'IN_ROOM',
+      activeCompetitionId: otherActive.id,
+      skipOnboardingCheck: true
+    });
+  } else {
+    db.updateUserMatchmakingStatus(userId, {
+      status: 'IDLE',
+      activeCompetitionId: null,
+      skipOnboardingCheck: true
+    });
+  }
+}
+
+export function reconcileUserMatchmakingStatus(userId) {
+  const user = db.getUser(userId);
+  if (!user || user.matchmakingStatus !== 'IN_ROOM') return user;
+  const activeRoom = user.activeCompetitionId ? db.competitions.get(user.activeCompetitionId) : null;
+  const stillMember = activeRoom &&
+    ACTIVE_COMPETITION_STATUSES.has(activeRoom.status) &&
+    [...activeRoom.teamA, ...activeRoom.teamB].some(member => member.id === userId);
+  if (stillMember) return user;
+  releaseUserFromCompetitionStatus(userId, user.activeCompetitionId);
+  return db.getUser(userId);
+}
 
 export const persistentMatchmakingConfig = {
   defaultMinPlayers: null,
@@ -138,6 +181,7 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
   if (!actor) fail('FORBIDDEN', 'Cuenta no disponible', 403);
   const key = `competition:${actorId}:${command}:${data.requestId}`;
   const fingerprint = createHash('sha256').update(JSON.stringify(canonical(data))).digest('hex');
+  const statusUpdatedUserIds = new Set();
   const result = db.atomic(() => {
     const receipt = sqlGetReceipt(key);
     if (receipt) {
@@ -153,6 +197,7 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
         teamA: [{ id: actorId, name: actor.name, avatar: actor.avatar || null, ready: false }], teamB: [], createdAt: new Date(now).toISOString() };
       db.competitions.set(value.id, value);
       db.updateUserMatchmakingStatus(actorId, { status: 'IN_ROOM', activeCompetitionId: value.id, skipOnboardingCheck: true });
+      statusUpdatedUserIds.add(actorId);
     } else {
       value = command === 'join' ? [...db.competitions.values()].find(room => room.code === data.code.trim().toUpperCase()) : db.competitions.get(data.competitionId);
       if (!value) fail('NOT_FOUND', 'Convocatoria no encontrada', 404);
@@ -180,6 +225,7 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
         value[data.team].push({ id: actorId, name: actor.name, avatar: actor.avatar || null, ready: false });
         if (!value.captains[data.team]) value.captains[data.team] = actorId;
         db.updateUserMatchmakingStatus(actorId, { status: 'IN_ROOM', activeCompetitionId: value.id, skipOnboardingCheck: true });
+        statusUpdatedUserIds.add(actorId);
       } else if (command === 'start') {
         if (value.hostUserId !== actorId) fail('FORBIDDEN', 'Solo el anfitrión puede iniciar', 403);
         if (value.teamA.length !== value.playersPerTeam || value.teamB.length !== value.playersPerTeam) fail('INCOMPLETE_TEAMS', 'Ambos equipos deben estar completos');
@@ -247,7 +293,8 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
             value.ratingUpdates = structuredClone(fin.ratingUpdates);
             value.finishedAt = match.finishedAt;
             for (const member of members(value)) {
-              db.updateUserMatchmakingStatus(member.id, { status: 'IDLE', activeCompetitionId: null, skipOnboardingCheck: true });
+              releaseUserFromCompetitionStatus(member.id, value.id);
+              statusUpdatedUserIds.add(member.id);
             }
           } else {
             const disputeId = randomUUID();
@@ -291,7 +338,8 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
         value.ratingUpdates = structuredClone(fin.ratingUpdates);
         value.finishedAt = match.finishedAt;
         for (const member of members(value)) {
-          db.updateUserMatchmakingStatus(member.id, { status: 'IDLE', activeCompetitionId: null, skipOnboardingCheck: true });
+          releaseUserFromCompetitionStatus(member.id, value.id);
+          statusUpdatedUserIds.add(member.id);
         }
       } else if (command === 'disputeScore') {
         const match = db.competitionMatches.get(value.matchId);
@@ -344,7 +392,8 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
         value.ratingUpdates = structuredClone(fin.ratingUpdates);
         value.finishedAt = match.finishedAt;
         for (const member of members(value)) {
-          db.updateUserMatchmakingStatus(member.id, { status: 'IDLE', activeCompetitionId: null, skipOnboardingCheck: true });
+          releaseUserFromCompetitionStatus(member.id, value.id);
+          statusUpdatedUserIds.add(member.id);
         }
       } else if (command === 'cancel') {
         if (actor.role === 'admin') {
@@ -368,7 +417,8 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
           value.cancelReason = data.reason.trim();
         }
         for (const member of members(value)) {
-          db.updateUserMatchmakingStatus(member.id, { status: 'IDLE', activeCompetitionId: null, skipOnboardingCheck: true });
+          releaseUserFromCompetitionStatus(member.id, value.id);
+          statusUpdatedUserIds.add(member.id);
         }
       } else if (['transferHost', 'transferCaptain'].includes(command)) {
         const team = value.teamA.some(user => user.id === actorId) ? 'teamA' : 'teamB';
@@ -401,7 +451,8 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
           value[team] = value[team].filter(item => item.id !== actorId);
           if (!value[team].length) value.captains[team] = null;
           if (command === 'leave') {
-            db.updateUserMatchmakingStatus(actorId, { status: 'IDLE', activeCompetitionId: null, skipOnboardingCheck: true });
+            releaseUserFromCompetitionStatus(actorId, value.id);
+            statusUpdatedUserIds.add(actorId);
           }
         }
       }
@@ -415,6 +466,11 @@ export function competitionCommand(actorId, command, input, now = Date.now()) {
   });
   if (!result.replayed) {
     competitionEvents.emit('changed', { competitionId: result.competitionId, revision: result.revision });
+    if (statusUpdatedUserIds.size > 0) {
+      competitionEvents.emit('matchmakingStatusChanged', {
+        userIds: Array.from(statusUpdatedUserIds)
+      });
+    }
     if (result.data.status === 'RESULT_PENDING' && result.data.report) {
       competitionEvents.emit('scoreReported', { competitionId: result.competitionId, matchId: result.data.matchId, report: result.data.report, revision: result.revision });
     } else if (result.data.status === 'FINISHED' && result.data.finalScore) {
@@ -724,6 +780,13 @@ competitionRouter.get('/:id/match', (req, res) => {
   res.json({ match });
 });
 competitionRouter.post('/commands/:command', (req, res) => {
-  try { res.json(competitionCommand(req.user.userId, req.params.command, req.body)); }
+  try {
+    const result = competitionCommand(req.user.userId, req.params.command, req.body);
+    const updatedUser = db.getUser(req.user.userId);
+    res.json({
+      ...result,
+      ...(updatedUser ? { user: toClientUser(updatedUser) } : {})
+    });
+  }
   catch (error) { if (!error.code) throw error; res.status(error.status || 400).json({ success: false, code: error.code, error: error.message }); }
 });

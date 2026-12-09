@@ -194,6 +194,28 @@ export function createRealtime(io) {
       competition: room
     }).catch(() => {});
   };
+  const matchmakingStatusChanged = payload => {
+    const userIdSet = new Set(Array.isArray(payload?.userIds) ? payload.userIds : [payload?.userIds].filter(Boolean));
+    if (userIdSet.size === 0) return;
+    for (const socket of io.sockets.sockets.values()) {
+      if (userIdSet.has(socket.data.userId)) {
+        const updatedUser = db.getUser(socket.data.userId);
+        if (updatedUser) {
+          const clientUser = toClientUser(updatedUser);
+          send(socket, 'matchmakingStatusUpdated', {
+            user: clientUser,
+            matchmakingStatus: clientUser.matchmakingStatus,
+            searchingFormat: clientUser.searchingFormat,
+            searchingDistrict: clientUser.searchingDistrict,
+            searchingRadiusKm: clientUser.searchingRadiusKm,
+            searchingSince: clientUser.searchingSince,
+            searchingExpiresAt: clientUser.searchingExpiresAt,
+            activeCompetitionId: clientUser.activeCompetitionId
+          }, socket.id);
+        }
+      }
+    }
+  };
   competitionEvents.on('changed', changed);
   competitionEvents.on('message', message);
   competitionEvents.on('scoreReported', scoreReported);
@@ -201,6 +223,7 @@ export function createRealtime(io) {
   competitionEvents.on('scoreDisputed', scoreDisputed);
   competitionEvents.on('disputeResolved', disputeResolved);
   competitionEvents.on('matchmakingRoomAssigned', matchmakingRoomAssigned);
+  competitionEvents.on('matchmakingStatusChanged', matchmakingStatusChanged);
   io.httpServer.once('close', () => {
     competitionEvents.off('changed', changed);
     competitionEvents.off('message', message);
@@ -209,6 +232,7 @@ export function createRealtime(io) {
     competitionEvents.off('scoreDisputed', scoreDisputed);
     competitionEvents.off('disputeResolved', disputeResolved);
     competitionEvents.off('matchmakingRoomAssigned', matchmakingRoomAssigned);
+    competitionEvents.off('matchmakingStatusChanged', matchmakingStatusChanged);
   });
   return { send, to: target => ({ emit: (event, payload) => broadcast(target, event, payload) }),
     emit: (event, payload) => broadcast(null, event, payload) };
