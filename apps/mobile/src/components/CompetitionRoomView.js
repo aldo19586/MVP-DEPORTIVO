@@ -219,6 +219,36 @@ export default function CompetitionRoomView({
     });
   };
 
+  const renderHiddenSlotRow = (idx, teamKey) => {
+    const isTeamA = teamKey === 'teamA';
+    return (
+      <View key={`hidden-${teamKey}-${idx}`} style={styles.playerRow}>
+        <View style={styles.playerRowMain}>
+          <View style={styles.playerRowLeft}>
+            <View style={isTeamA ? styles.dorsalCircleA : styles.dorsalCircleB}>
+              <Text style={isTeamA ? styles.dorsalTextA : styles.dorsalTextB}>
+                {String(idx + 1).padStart(2, '0')}
+              </Text>
+            </View>
+            <View style={styles.playerInfoCol}>
+              <Text style={styles.playerName} numberOfLines={1}>
+                Jugador convocado
+              </Text>
+              <Text style={styles.playerRoleMeta} numberOfLines={1}>
+                Visible al unirte a la sala
+              </Text>
+            </View>
+          </View>
+          <View style={[styles.readyBadge, styles.readyBadgeEquipping]}>
+            <Text style={[styles.readyBadgeText, styles.readyBadgeTextEquipping]}>
+              OCUPADO
+            </Text>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
   const renderPlayerRow = (member, idx, teamKey) => {
     const isTeamA = teamKey === 'teamA';
     const isCap = room.captains?.[teamKey] === member.id;
@@ -557,13 +587,21 @@ export default function CompetitionRoomView({
             <View style={styles.captainCol}>
               <Text style={styles.captainKickerA}>CAPITÁN</Text>
               <Text style={styles.captainNameA} numberOfLines={1}>
-                {formatCaptainShort(captainA?.name)}
+                {captainA
+                  ? formatCaptainShort(captainA.name)
+                  : !own && teamACount > 0
+                  ? 'Confirmado'
+                  : 'Por asignar'}
               </Text>
             </View>
           </View>
 
           <View style={styles.playersList}>
-            {teamAList.map((member, idx) => renderPlayerRow(member, idx, 'teamA'))}
+            {teamAList.length > 0
+              ? teamAList.map((member, idx) => renderPlayerRow(member, idx, 'teamA'))
+              : !own && teamACount > 0
+              ? Array.from({ length: teamACount }, (_, idx) => renderHiddenSlotRow(idx, 'teamA'))
+              : null}
           </View>
 
           {!own && preparing && teamACount < room.playersPerTeam && (
@@ -617,13 +655,21 @@ export default function CompetitionRoomView({
             <View style={styles.captainCol}>
               <Text style={styles.captainKickerB}>CAPITÁN</Text>
               <Text style={styles.captainNameB} numberOfLines={1}>
-                {formatCaptainShort(captainB?.name)}
+                {captainB
+                  ? formatCaptainShort(captainB.name)
+                  : !own && teamBCount > 0
+                  ? 'Confirmado'
+                  : 'Por asignar'}
               </Text>
             </View>
           </View>
 
           <View style={styles.playersList}>
-            {teamBList.map((member, idx) => renderPlayerRow(member, idx, 'teamB'))}
+            {teamBList.length > 0
+              ? teamBList.map((member, idx) => renderPlayerRow(member, idx, 'teamB'))
+              : !own && teamBCount > 0
+              ? Array.from({ length: teamBCount }, (_, idx) => renderHiddenSlotRow(idx, 'teamB'))
+              : null}
           </View>
 
           {!own && preparing && teamBCount < room.playersPerTeam && (
